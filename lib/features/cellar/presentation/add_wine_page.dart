@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:miruvor/core/labels/label_client.dart';
+import 'package:miruvor/core/labels/label_draft.dart';
+import 'package:miruvor/core/labels/wine_lookup.dart';
 import 'package:miruvor/core/models/wine.dart';
 import 'package:miruvor/core/models/wine_type.dart';
 import 'package:miruvor/core/store/miruvor_scope.dart';
+import 'package:miruvor/features/cellar/presentation/label_review.dart';
+import 'package:miruvor/features/cellar/presentation/label_settings.dart';
 import 'package:miruvor/features/shared/presentation/photo_picker_field.dart';
 
 class AddWinePage extends StatefulWidget {
-  const AddWinePage({this.initialWine, this.onCreated, super.key});
+  const AddWinePage(
+      {this.initialWine, this.onCreated, this.labelClient, super.key});
+  final LabelClient? labelClient;
   final Wine? initialWine;
   final ValueChanged<String>? onCreated;
   @override
@@ -24,6 +31,10 @@ class _AddWinePageState extends State<AddWinePage> {
   VintageKind _vintageKind = VintageKind.unknown;
   String? _photo;
   bool _saving = false;
+  bool _reading = false;
+  bool _searching = false;
+  int _photoRevision = 0;
+  String? _labelError;
 
   @override
   void initState() {
@@ -63,7 +74,29 @@ class _AddWinePageState extends State<AddWinePage> {
                 const SizedBox(height: 12),
                 PhotoPickerField(
                     imagePath: _photo,
-                    onImageSelected: (path) => setState(() => _photo = path)),
+                    onImageSelected: (path) {
+                      if (!mounted) return;
+                      setState(() {
+                        _photo = path;
+                        _photoRevision++;
+                        _labelError = null;
+                      });
+                    }),
+                if (_photo != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _reading || _saving ? null : _readLabel,
+                    icon: _reading
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.document_scanner_outlined),
+                    label: Text(_reading
+                        ? (_searching ? '웹에서 정보 확인 중…' : '라벨 읽는 중…')
+                        : 'AI로 라벨 읽기'),
+                  ),
+                ] else
+                  const Text('사진을 선택하면 AI로 라벨을 읽을 수 있습니다.'),
                 const SizedBox(height: 12),
                 TextFormField(
                     controller: _name,
@@ -76,6 +109,31 @@ class _AddWinePageState extends State<AddWinePage> {
                 TextFormField(
                     controller: _producer,
                     decoration: const InputDecoration(labelText: '생산자')),
+                ValueListenableBuilder(
+                  valueListenable: _name,
+                  builder: (context, value, _) => value.text.trim().isEmpty
+                      ? const SizedBox.shrink()
+                      : Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _reading || _saving
+                                ? null
+                                : () => _readLabel(searchOnly: true),
+                            icon: const Icon(Icons.travel_explore),
+                            label: const Text('국가·지역·품종 빈칸 검색'),
+                          ),
+                        ),
+                ),
+                if (_reading && _searching) const LinearProgressIndicator(),
+                if (_reading && _searching) const Text('웹에서 와인 정보 확인 중…'),
+                if (_labelError != null) ...[
+                  Text(_labelError!,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error)),
+                  TextButton(
+                      onPressed: () => showLabelSettings(context),
+                      child: const Text('API 키 설정')),
+                ],
                 const SizedBox(height: 12),
                 TextFormField(
                     controller: _country,
@@ -86,6 +144,7 @@ class _AddWinePageState extends State<AddWinePage> {
                     decoration: const InputDecoration(labelText: '지역')),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<WineType>(
+                    key: ValueKey(_type),
                     initialValue: _type,
                     decoration: const InputDecoration(labelText: '종류'),
                     items: [
@@ -96,6 +155,7 @@ class _AddWinePageState extends State<AddWinePage> {
                     onChanged: (v) => setState(() => _type = v)),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<VintageKind>(
+                    key: ValueKey(_vintageKind),
                     initialValue: _vintageKind,
                     decoration: const InputDecoration(labelText: '빈티지 구분'),
                     items: const [
@@ -132,6 +192,147 @@ class _AddWinePageState extends State<AddWinePage> {
               ],
             )),
       );
+
+  Map<LabelField, String> get _current => {
+        LabelField.name: _name.text.trim(),
+        LabelField.producer: _producer.text.trim(),
+        LabelField.country: _country.text.trim(),
+        LabelField.region: _region.text.trim(),
+        LabelField.type: _type?.label ?? '',
+        LabelField.vintage: switch (_vintageKind) {
+          VintageKind.unknown => '',
+          VintageKind.nonVintage => 'NV',
+          VintageKind.year => _vintage.text.trim(),
+        },
+        LabelField.grapes: _grapes.text.trim(),
+      };
+
+  bool _active(int revision) =>
+      mounted &&
+      revision == _photoRevision &&
+      !_saving &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  Future<void> _readLabel({bool searchOnly = false}) async {
+    final photo = _photo;
+    if ((!searchOnly && photo == null) || _reading || _saving) return;
+    final revision = _photoRevision;
+    final client = widget.labelClient ?? LabelClient.shared;
+    FocusScope.of(context).unfocus();
+    final action = await showLabelSettings(context,
+        action: searchOnly ? LabelAction.search : LabelAction.scan);
+    if (action == null || !_active(revision)) return;
+    setState(() {
+      _reading = true;
+      _searching = searchOnly;
+      _labelError = null;
+    });
+    try {
+      final label = searchOnly ? const LabelDraft() : await client.scan(photo!);
+      if (!_active(revision)) return;
+      final before = _current;
+      final identity = searchOnly
+          ? LabelDraft(
+              name: _text(_name),
+              producer: _text(_producer),
+              type: _type,
+              country: _text(_country),
+              region: _text(_region),
+              vintage: before[LabelField.vintage]!.isEmpty
+                  ? null
+                  : before[LabelField.vintage],
+            )
+          : label;
+      final query = WineLookup(identity, {
+        if (label.country == null && _text(_country) == null) 'country',
+        if (label.region == null && _text(_region) == null) 'region',
+        if (label.grapes.isEmpty && _text(_grapes) == null) 'grapes',
+      });
+      WineFacts? facts;
+      String? notice;
+      bool conflicts(String? existing, String? scanned) =>
+          existing != null &&
+          scanned != null &&
+          existing.toLowerCase() != scanned.toLowerCase();
+      final mismatch = conflicts(_text(_name), label.name) ||
+          conflicts(_text(_producer), label.producer);
+      if (action == LabelAction.scanAndSearch && mismatch && query.canSearch) {
+        notice = '입력값과 라벨이 달라 검색을 건너뛰었습니다. 이름과 생산자를 확인한 뒤 빈칸을 검색해 주세요.';
+      } else if ((searchOnly || action == LabelAction.scanAndSearch) &&
+          query.canSearch) {
+        setState(() => _searching = true);
+        try {
+          facts = await client.lookup(query);
+          if (facts.sources.isEmpty) {
+            notice = '이 와인의 빈칸을 뒷받침할 웹 출처를 찾지 못했습니다.';
+          }
+        } on LabelError catch (e) {
+          notice = '웹 검색 실패 · ${e.message}';
+        } catch (_) {
+          notice = '웹 검색을 완료하지 못했습니다.';
+        }
+        if (!_active(revision)) return;
+        final now = _current;
+        if (before.keys.any((key) => before[key] != now[key])) {
+          facts = null;
+          notice = '검색 중 입력이 바뀌어 웹 결과를 제외했습니다. 다시 검색해 주세요.';
+        }
+      }
+      if (searchOnly && facts == null && notice == null) {
+        throw const LabelError('이름을 입력하고 국가·지역·품종 중 빈칸이 있을 때 검색해 주세요.');
+      }
+      final draft = LabelDraft(
+        name: label.name,
+        producer: label.producer,
+        vintage: label.vintage,
+        type: label.type,
+        country: label.country ?? facts?.values.country,
+        region: label.region ?? facts?.values.region,
+        grapes: label.grapes.isNotEmpty
+            ? label.grapes
+            : facts?.values.grapes ?? const [],
+      );
+      if (!mounted) return;
+      setState(() => _reading = false);
+      final selected = await reviewLabel(context, draft, _current,
+          sources: facts?.sources ?? const {},
+          notice: notice,
+          searchName: query.wine.name,
+          searchOnly: searchOnly);
+      if (!mounted ||
+          selected == null ||
+          revision != _photoRevision ||
+          _saving) {
+        return;
+      }
+      setState(() {
+        if (selected.contains(LabelField.name)) _name.text = draft.name!;
+        if (selected.contains(LabelField.producer)) {
+          _producer.text = draft.producer!;
+        }
+        if (selected.contains(LabelField.country)) {
+          _country.text = draft.country!;
+        }
+        if (selected.contains(LabelField.region)) _region.text = draft.region!;
+        if (selected.contains(LabelField.grapes)) {
+          _grapes.text = draft.grapes.join(', ');
+        }
+        if (selected.contains(LabelField.type)) _type = draft.type;
+        if (selected.contains(LabelField.vintage)) {
+          final nv = draft.vintage == 'NV';
+          _vintageKind = nv ? VintageKind.nonVintage : VintageKind.year;
+          _vintage.text = nv ? '' : draft.vintage!;
+        }
+      });
+    } catch (error) {
+      if (mounted && revision == _photoRevision) {
+        setState(() => _labelError =
+            error is LabelError ? error.message : '인식하지 못했습니다. 직접 입력해 주세요.');
+      }
+    } finally {
+      if (mounted && _reading) setState(() => _reading = false);
+    }
+  }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;

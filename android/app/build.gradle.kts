@@ -17,7 +17,7 @@ val signingProperties = Properties().apply {
 val checkReleaseSigning by tasks.registering {
     doLast {
         check(signingPropertiesFile.isFile) {
-            "Release signing is not configured. See docs/releasing.md."
+            "Release signing is not configured. See Android release signing in README.md."
         }
         for (key in listOf("storeFile", "storePassword", "keyAlias", "keyPassword")) {
             check(!signingProperties.getProperty(key).isNullOrBlank()) {
@@ -25,7 +25,7 @@ val checkReleaseSigning by tasks.registering {
             }
         }
         check(rootProject.file(signingProperties.getProperty("storeFile")).isFile) {
-            "Release keystore file does not exist. See docs/releasing.md."
+            "Release keystore file does not exist. See Android release signing in README.md."
         }
     }
 }

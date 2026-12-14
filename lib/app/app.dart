@@ -44,6 +44,16 @@ class _MiruvorAppState extends State<MiruvorApp> {
         title: 'Miruvor',
         debugShowCheckedModeBanner: false,
         theme: buildMiruvorTheme(),
+        builder: (context, navigator) {
+          final theme = Theme.of(context);
+          if (theme.platform != TargetPlatform.android) return navigator!;
+          // Protect pushed pages and bottom sheets as well as the home tabs.
+          // AppBar handles the status bar and Scaffold handles the keyboard.
+          return ColoredBox(
+            color: theme.scaffoldBackgroundColor,
+            child: SafeArea(top: false, child: navigator!),
+          );
+        },
         home: const HomeShell(),
       ),
     );
