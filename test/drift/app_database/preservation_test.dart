@@ -10,6 +10,7 @@ import 'package:miruvor/core/models/wine.dart';
 import 'package:miruvor/core/store/miruvor_store.dart';
 
 import 'generated/schema_v1.dart' as v1;
+import 'generated/schema_v2.dart' as v2;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -21,6 +22,51 @@ void main() {
   });
   tearDown(() async {
     if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  test(
+      'v2 retains original data, maps only in-stock bottles and persists moves',
+      () async {
+    final old = v2.DatabaseAtV2(NativeDatabase(file));
+    await old.customStatement(
+        "INSERT INTO wine_records (id, name, image_path, is_wishlisted, created_at) VALUES ('w', 'Reserva', 'wine.jpg', 1, 10)");
+    await old.customStatement(
+        "INSERT INTO purchase_records (id,wine_id,purchased_quantity,total_paid_krw,created_at) VALUES ('p','w',20,200000,11)");
+    for (int i = 0; i < 20; i++) {
+      await old.customStatement(
+          "INSERT INTO bottle_records (id,wine_id,purchase_id,acquisition_kind,storage_location,status,created_at) VALUES (?,'w','p','purchase','Shelf A',?,?)",
+          ['b$i', i == 1 ? 'consumed' : 'inStock', 12 + i]);
+    }
+    await old.customStatement(
+        "INSERT INTO tasting_note_records (id,wine_id,bottle_id,memo,created_at) VALUES ('n','w','b1','fruity',32)");
+    await old.customStatement(
+        "INSERT INTO price_observation_records (id,wine_id,source_name,price,observed_at,created_at) VALUES ('r','w','shop',11111,12,13)");
+    await old.close();
+
+    final db = AppDatabase(NativeDatabase(file));
+    final entry = (await db.catalogSnapshot()).single;
+    expect(entry.stockCount, 19);
+    expect(entry.wine.isWishlisted, isTrue);
+    expect(entry.wine.imagePath, 'wine.jpg');
+    expect(entry.wine.portrait, isNull);
+    expect(entry.purchases.single.unitPrice, 10000);
+    expect((await db.findBottle('b1'))!.cellarSlot, isNull);
+    expect((await db.findBottle('b19'))!.cellarSlot, 36);
+    expect((await db.notesForWine('w')).single.bottleId, 'b1');
+    expect((await db.notesForWine('w')).single.externalTasting, isNull);
+    expect(
+        (await db.select(db.priceObservationRecords).getSingle()).price, 11111);
+    expect(root.listSync().where((f) => f.path.contains('.v2-backup-')),
+        hasLength(1));
+    await db.moveBottle('b19', 49);
+    await db.close();
+    final next = AppDatabase(NativeDatabase(file));
+    final moved = (await next.findBottle('b19'))!;
+    expect(moved.cellarSlot, 49);
+    expect(moved.storageLocation, 'Shelf A');
+    expect(moved.purchaseId, 'p');
+    expect(await next.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
+    await next.close();
   });
 
   test(
@@ -132,7 +178,7 @@ void main() {
     expect(
         (await db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        2);
+        3);
     expect(await photo.readAsBytes(), [1, 3, 5, 7]);
     await db.close();
     await keeper.close();

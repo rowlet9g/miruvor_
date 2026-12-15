@@ -77,16 +77,21 @@ Future<void> disposeApp(WidgetTester tester, MiruvorStore store) async {
   store.dispose();
 }
 
-Future<void> openCellar(WidgetTester tester) async {
+Future<void> openTab(WidgetTester tester, String title) async {
   await tap(
       tester,
       find
           .descendant(
-              of: find.byType(NavigationBar), matching: find.text('내 셀러'))
+              of: find.byType(NavigationBar), matching: find.text(title))
           .last);
 }
 
+Future<void> openStockList(WidgetTester tester) async {
+  await openTab(tester, '내 셀러');
+  await tap(tester, find.byKey(const ValueKey('stock-list')));
+}
+
 Future<void> openCatalog(WidgetTester tester) async {
-  await openCellar(tester);
+  await openTab(tester, '와인 찾기');
   await tap(tester, find.text('전체 와인 기록'));
 }

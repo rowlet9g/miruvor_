@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:miruvor/app/pixels.dart';
+import 'package:miruvor/features/price_check/presentation/product_sheet.dart';
 
 import 'package:flutter/material.dart';
 import 'package:miruvor/core/database/app_database.dart';
@@ -33,7 +35,7 @@ class WineDetailPage extends StatelessWidget {
         }
         if (entry == null) {
           return Scaffold(
-              appBar: AppBar(title: const Text('Wine Detail')),
+              appBar: AppBar(title: const Text('와인 상세')),
               body: Center(
                   child: Text(snapshot.hasError
                       ? '기록을 열지 못했습니다.'
@@ -44,7 +46,16 @@ class WineDetailPage extends StatelessWidget {
         final current = entry;
         final currentWine = current.wine;
         return Scaffold(
-          appBar: AppBar(title: const Text('Wine Detail'), actions: [
+          appBar: AppBar(title: const Text('와인 상세'), actions: [
+            IconButton(
+                tooltip: currentWine.isWishlisted ? '찜 해제' : '위시리스트에 담기',
+                icon: Icon(currentWine.isWishlisted
+                    ? Icons.favorite
+                    : Icons.favorite_outline),
+                onPressed: () => _perform(
+                    context,
+                    () => store.setWishlist(
+                        currentWine.id, !currentWine.isWishlisted))),
             IconButton(
                 tooltip: '와인 정보 수정',
                 icon: const Icon(Icons.edit_outlined),
@@ -66,6 +77,10 @@ class WineDetailPage extends StatelessWidget {
                 Text(
                     '보유 ${current.stockCount}병 · 구매 ${current.purchases.length}건'),
                 Wrap(spacing: 8, children: [
+                  TextButton.icon(
+                      icon: const PixelIcon(Glyph.deal, size: 17),
+                      label: const Text('가격 확인'),
+                      onPressed: () => checkProduct(context, currentWine)),
                   TextButton.icon(
                       icon: const Icon(Icons.shopping_bag_outlined),
                       label: const Text('구매 추가'),
@@ -330,8 +345,9 @@ class _HeroBottle extends StatelessWidget {
               child: SizedBox(
                 width: 72,
                 height: 104,
-                child: (wine.imagePath ?? bottle?.imagePath) == null
-                    ? _FallbackBottleIcon()
+                child: wine.portrait != null ||
+                        (wine.imagePath ?? bottle?.imagePath) == null
+                    ? Center(child: PixelBottle(wine: wine, height: 93))
                     : Image.file(
                         File((wine.imagePath ?? bottle?.imagePath)!),
                         fit: BoxFit.cover,
@@ -355,7 +371,9 @@ class _HeroBottle extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(wine.producer ?? '생산자 미상'),
                   const SizedBox(height: 8),
-                  Text('${wine.country} · ${wine.region ?? '-'}'),
+                  Text([wine.country ?? '국가 미상', wine.region]
+                      .whereType<String>()
+                      .join(' · ')),
                   const SizedBox(height: 8),
                   Text(grapeText),
                 ],

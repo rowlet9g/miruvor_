@@ -27,7 +27,8 @@ void main() {
     setScreen(tester);
     final store = await pumpApp(tester);
     try {
-      await tap(tester, find.byTooltip('와인 추가'));
+      await openTab(tester, '와인 찾기');
+      await tap(tester, find.text('이름으로 찾기'));
       await enter(tester, '이름', 'Reserva');
       final save = find.widgetWithText(FilledButton, '저장');
       for (final keyboard in [0.0, 300.0, 0.0]) {
@@ -85,7 +86,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getBottomLeft(tab).dy, original + navHeight - 20);
       await tap(tester, tab);
-      expect(find.text('전체 와인 기록'), findsOneWidget);
+      expect(find.text('0종 · 0병'), findsOneWidget);
     } finally {
       await disposeApp(tester, store);
     }

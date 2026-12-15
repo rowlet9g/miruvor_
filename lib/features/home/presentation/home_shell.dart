@@ -1,11 +1,9 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:miruvor/features/cellar/presentation/add_wine_page.dart';
-import 'package:miruvor/features/cellar/presentation/add_stock_flow.dart';
-import 'package:miruvor/features/cellar/presentation/cellar_inventory_page.dart';
+import 'package:miruvor/app/pixels.dart';
+import 'package:miruvor/app/theme.dart';
 import 'package:miruvor/features/cellar/presentation/label_settings.dart';
-import 'package:miruvor/features/home/presentation/home_page.dart';
+import 'package:miruvor/features/cellar/presentation/rack_page.dart';
 import 'package:miruvor/features/price_check/presentation/price_check_page.dart';
 import 'package:miruvor/features/tasting_notes/presentation/tasting_notes_page.dart';
 import 'package:miruvor/features/updates/update_page.dart';
@@ -13,101 +11,94 @@ import 'package:miruvor/features/wine_search/presentation/wine_search_page.dart'
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
-
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _selectedIndex = 0;
+  int _tab = 1;
+  String? _focus;
+  static const titles = ['와인 찾기', '내 셀러', '핫딜', '시음 노트'];
+  static const glyphs = [Glyph.find, Glyph.bottles, Glyph.deal, Glyph.journal];
 
-  static const _titles = [
-    'Miruvor',
-    '내 셀러',
-    'Tasting Notes',
-    'Price Check',
-    'Wine Search',
-  ];
+  void focus(String id) => setState(() {
+        _focus = id;
+        _tab = 1;
+      });
 
-  static const _pages = [
-    HomePage(),
-    CellarInventoryPage(),
-    TastingNotesPage(),
-    PriceCheckPage(),
-    WineSearchPage(),
-  ];
+  Future<void> _settings() async {
+    final action = await showModalBottomSheet<int>(
+        context: context,
+        builder: (ctx) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+                  leading: const PixelIcon(Glyph.lens),
+                  title: const Text('AI 라벨 설정'),
+                  onTap: () => Navigator.pop(ctx, 1)),
+              if (Platform.isAndroid)
+                ListTile(
+                    leading: const Icon(Icons.system_update_outlined),
+                    title: const Text('앱 업데이트'),
+                    onTap: () => Navigator.pop(ctx, 2)),
+              ListTile(
+                  leading: const PixelIcon(Glyph.journal),
+                  title: const Text('오픈소스 라이선스'),
+                  onTap: () => Navigator.pop(ctx, 3))
+            ])));
+    if (!mounted) return;
+    switch (action) {
+      case 1:
+        await showLabelSettings(context);
+      case 2:
+        await Navigator.push<void>(
+            context, MaterialPageRoute(builder: (_) => const UpdatePage()));
+      case 3:
+        showLicensePage(context: context, applicationName: 'Miruvor');
+    }
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+  Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_selectedIndex]),
-        actions: [
-          if (_selectedIndex == 0 && Platform.isAndroid)
+          titleSpacing: 20,
+          toolbarHeight: 64,
+          title: Text(titles[_tab]),
+          actions: [
             IconButton(
-              tooltip: '앱 업데이트',
-              icon: const Icon(Icons.system_update_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const UpdatePage()),
-              ),
-            ),
-          if (_selectedIndex == 0)
-            IconButton(
-              tooltip: 'AI 라벨 설정',
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () => showLabelSettings(context),
-            ),
-          IconButton(
-            tooltip: _selectedIndex == 1 ? '보유 와인 추가' : '와인 추가',
-            icon: const Icon(Icons.add),
-            onPressed: () {
-              if (_selectedIndex == 1) {
-                addCellarStock(context);
-                return;
-              }
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (context) => const AddWinePage(),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      body: IndexedStack(index: _selectedIndex, children: _pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() => _selectedIndex = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.wine_bar_outlined),
-            selectedIcon: Icon(Icons.wine_bar),
-            label: '내 셀러',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.edit_note_outlined),
-            selectedIcon: Icon(Icons.edit_note),
-            label: 'Notes',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.price_check_outlined),
-            selectedIcon: Icon(Icons.price_check),
-            label: 'Prices',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.search_outlined),
-            selectedIcon: Icon(Icons.search),
-            label: 'Search',
-          ),
-        ],
-      ),
-    );
-  }
+                tooltip: '설정',
+                onPressed: _settings,
+                icon: const PixelIcon(Glyph.gear, color: muted)),
+            const SizedBox(width: 8)
+          ]),
+      body: Center(
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: IndexedStack(index: _tab, children: [
+                WineSearchPage(onStock: focus),
+                RackPage(focusId: _focus),
+                PriceCheckPage(onStock: focus),
+                const TastingNotesPage()
+              ]))),
+      bottomNavigationBar: DecoratedBox(
+          decoration:
+              const BoxDecoration(border: Border(top: BorderSide(color: rule))),
+          child: Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: NavigationBar(
+                  selectedIndex: _tab,
+                  onDestinationSelected: (i) => setState(() => _tab = i),
+                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                    final on = states.contains(WidgetState.selected);
+                    return TextStyle(
+                        color: on ? burgundy : muted,
+                        fontSize: 13,
+                        fontWeight: on ? FontWeight.w700 : FontWeight.w500);
+                  }),
+                  destinations: [
+                    for (int i = 0; i < 4; i++)
+                      NavigationDestination(
+                          icon: PixelIcon(glyphs[i], color: muted),
+                          selectedIcon: PixelIcon(glyphs[i], color: burgundy),
+                          label: titles[i])
+                  ]))));
 }

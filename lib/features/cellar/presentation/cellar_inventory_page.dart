@@ -1,3 +1,4 @@
+import 'package:miruvor/core/models/wine.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -251,66 +252,65 @@ class _StockWineCard extends StatelessWidget {
         title: Text('병 $number · ${_storage(bottle)} · '
             '${bottle.volumeMl == null ? '용량 미상' : '${bottle.volumeMl} mL'}'),
         subtitle: Text(details),
-        trailing: PopupMenuButton<_StockAction>(
+        trailing: PopupMenuButton<StockAction>(
             key: ValueKey('stock-actions-${bottle.id}'),
             tooltip: '보유 병 관리',
-            onSelected: (action) => _act(context, bottle, action),
+            onSelected: (action) =>
+                actOnBottle(context, group.entry.wine, bottle, action),
             itemBuilder: (_) => const [
                   PopupMenuItem(
-                      value: _StockAction.edit, child: Text('보관 위치·병 정보 수정')),
+                      value: StockAction.edit, child: Text('보관 위치·병 정보 수정')),
+                  PopupMenuItem(value: StockAction.consume, child: Text('마셨음')),
+                  PopupMenuItem(value: StockAction.gift, child: Text('선물함')),
                   PopupMenuItem(
-                      value: _StockAction.consume, child: Text('마셨음')),
-                  PopupMenuItem(value: _StockAction.gift, child: Text('선물함')),
-                  PopupMenuItem(
-                      value: _StockAction.returnBottle, child: Text('반품함')),
+                      value: StockAction.returnBottle, child: Text('반품함')),
                 ]));
   }
+}
 
-  Future<void> _act(
-      BuildContext context, Bottle bottle, _StockAction action) async {
-    if (action == _StockAction.edit) {
-      await Navigator.of(context).push<void>(MaterialPageRoute(
-          builder: (_) =>
-              BottlePage(wine: group.entry.wine, initialBottle: bottle)));
-      return;
+Future<void> actOnBottle(
+    BuildContext context, Wine wine, Bottle bottle, StockAction action) async {
+  if (action == StockAction.edit) {
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+        builder: (_) => BottlePage(wine: wine, initialBottle: bottle)));
+    return;
+  }
+  final status = switch (action) {
+    StockAction.consume => BottleStatus.consumed,
+    StockAction.gift => BottleStatus.gifted,
+    StockAction.returnBottle => BottleStatus.returned,
+    StockAction.edit => throw StateError('Unexpected edit action'),
+  };
+  final store = MiruvorScope.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+            title: Text('이 병을 ${status.label} 상태로 변경할까요?'),
+            content: const Text('보유 목록에서 한 병이 빠집니다. 구매 이력과 시음 기록은 유지됩니다.\n'
+                '상태 변경 날짜는 미상으로 두며 병 정보에서 나중에 수정할 수 있습니다.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('취소')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('변경')),
+            ],
+          ));
+  if (confirmed != true || !context.mounted) return;
+  try {
+    await store.setBottleStatus(bottle.id, status);
+    if (messenger.mounted) {
+      messenger
+          .showSnackBar(SnackBar(content: Text('${status.label} 처리했습니다.')));
     }
-    final status = switch (action) {
-      _StockAction.consume => BottleStatus.consumed,
-      _StockAction.gift => BottleStatus.gifted,
-      _StockAction.returnBottle => BottleStatus.returned,
-      _StockAction.edit => throw StateError('Unexpected edit action'),
-    };
-    final store = MiruvorScope.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: Text('이 병을 ${status.label} 상태로 변경할까요?'),
-              content: const Text('보유 목록에서 한 병이 빠집니다. 구매 이력과 시음 기록은 유지됩니다.\n'
-                  '상태 변경 날짜는 미상으로 두며 병 정보에서 나중에 수정할 수 있습니다.'),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('취소')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('변경')),
-              ],
-            ));
-    if (confirmed != true || !context.mounted) return;
-    try {
-      await store.setBottleStatus(bottle.id, status);
-      if (messenger.mounted) {
-        messenger
-            .showSnackBar(SnackBar(content: Text('${status.label} 처리했습니다.')));
-      }
-    } catch (_) {
-      if (messenger.mounted) {
-        messenger
-            .showSnackBar(const SnackBar(content: Text('병 상태를 변경하지 못했습니다.')));
-      }
+  } catch (_) {
+    if (messenger.mounted) {
+      messenger
+          .showSnackBar(const SnackBar(content: Text('병 상태를 변경하지 못했습니다.')));
     }
   }
 }
 
-enum _StockAction { edit, consume, gift, returnBottle }
+enum StockAction { edit, consume, gift, returnBottle }

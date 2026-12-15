@@ -21,6 +21,7 @@ class Bottle {
     this.status = BottleStatus.inStock,
     this.statusChangedAt,
     this.imagePath,
+    this.cellarSlot,
     this.storageLocation,
   });
 
@@ -33,6 +34,7 @@ class Bottle {
   final BottleStatus status;
   final DateTime? statusChangedAt;
   final String? imagePath;
+  final int? cellarSlot;
   final String? storageLocation;
 
   bool get isConsumed => status == BottleStatus.consumed;
@@ -48,6 +50,7 @@ class Bottle {
         status: next,
         statusChangedAt: changedAt,
         imagePath: imagePath,
+        cellarSlot: cellarSlot,
         storageLocation: storageLocation,
       );
 }

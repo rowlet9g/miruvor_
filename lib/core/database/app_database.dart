@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:miruvor/core/models/bottle.dart';
+import 'package:miruvor/core/models/cellar_grid.dart';
 import 'package:miruvor/core/models/purchase.dart';
 import 'package:miruvor/core/models/price_observation.dart';
 import 'package:miruvor/core/models/tasting_note.dart';
@@ -32,7 +33,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.inMemory() : this(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -208,6 +209,18 @@ class AppDatabase extends _$AppDatabase {
         isArchived: Value(wine.isArchived),
       );
 
+  Future<void> setWishlist(String id, bool value) async {
+    _requireChanged(await (update(wineRecords)..where((r) => r.id.equals(id)))
+        .write(WineRecordsCompanion(
+            isWishlisted: Value(value), updatedAt: Value(DateTime.now()))));
+  }
+
+  Future<void> setPortrait(String id, Uint8List? pixels, String? source) async {
+    _requireChanged(await (update(wineRecords)..where((r) => r.id.equals(id)))
+        .write(WineRecordsCompanion(
+            portrait: Value(pixels), portraitSource: Value(source))));
+  }
+
   Future<void> insertPurchase(Purchase purchase, List<Bottle> bottles) =>
       transaction(() async {
         _validatePurchase(purchase);
@@ -223,8 +236,9 @@ class AppDatabase extends _$AppDatabase {
         final now = DateTime.now();
         await into(purchaseRecords).insert(_purchaseValues(purchase)
             .copyWith(createdAt: Value(now), updatedAt: Value(now)));
+        final grid = await _grid();
         for (final bottle in bottles) {
-          await insertBottle(bottle);
+          await _insertBottle(bottle, grid);
         }
       });
 
@@ -269,11 +283,40 @@ class AppDatabase extends _$AppDatabase {
         note: Value(purchase.note),
       );
 
-  Future<void> insertBottle(Bottle bottle) async {
+  Future<CellarGrid> _grid({String? except}) async {
+    final rows = await (selectOnly(bottleRecords)
+          ..addColumns([bottleRecords.cellarSlot])
+          ..where(bottleRecords.status.equals('inStock') &
+              (except == null
+                  ? const Constant(true)
+                  : bottleRecords.id.equals(except).not())))
+        .get();
+    return CellarGrid(
+        rows.map((r) => r.read(bottleRecords.cellarSlot)).whereType<int>());
+  }
+
+  Future<void> moveBottle(String id, int target) => transaction(() async {
+        final bottle = await findBottle(id);
+        final grid = await _grid(except: id);
+        if (bottle == null || !bottle.isInStock || !grid.free(target)) {
+          throw StateError('옮길 수 없는 자리입니다.');
+        }
+        _requireChanged(await (update(bottleRecords)
+              ..where((r) => r.id.equals(id)))
+            .write(BottleRecordsCompanion(cellarSlot: Value(target))));
+      });
+
+  Future<void> insertBottle(Bottle bottle) =>
+      transaction(() async => _insertBottle(bottle, await _grid()));
+
+  Future<void> _insertBottle(Bottle bottle, CellarGrid grid) async {
     await _validateBottle(bottle);
     final now = DateTime.now();
-    await into(bottleRecords).insert(_bottleValues(bottle)
-        .copyWith(createdAt: Value(now), updatedAt: Value(now)));
+    await into(bottleRecords).insert(_bottleValues(bottle).copyWith(
+        cellarSlot:
+            Value(bottle.isInStock ? grid.take(bottle.cellarSlot) : null),
+        createdAt: Value(now),
+        updatedAt: Value(now)));
   }
 
   Future<void> updateBottle(Bottle bottle) async {
@@ -282,10 +325,13 @@ class AppDatabase extends _$AppDatabase {
       throw ArgumentError('병의 와인 연결은 변경할 수 없습니다.');
     }
     await _validateBottle(bottle);
+    final slot = bottle.isInStock
+        ? (previous.cellarSlot ?? (await _grid()).take())
+        : null;
     _requireChanged(await (update(bottleRecords)
           ..where((r) => r.id.equals(bottle.id)))
-        .write(
-            _bottleValues(bottle).copyWith(updatedAt: Value(DateTime.now()))));
+        .write(_bottleValues(bottle).copyWith(
+            cellarSlot: Value(slot), updatedAt: Value(DateTime.now()))));
   }
 
   BottleRecordsCompanion _bottleValues(Bottle bottle) => BottleRecordsCompanion(
@@ -304,8 +350,10 @@ class AppDatabase extends _$AppDatabase {
   Future<void> insertTastingNote(TastingNote note) async {
     await _validateNote(note);
     final now = DateTime.now();
-    await into(tastingNoteRecords).insert(_noteValues(note)
-        .copyWith(createdAt: Value(now), updatedAt: Value(now)));
+    await into(tastingNoteRecords).insert(_noteValues(note).copyWith(
+        externalTasting: Value(note.externalTasting),
+        createdAt: Value(now),
+        updatedAt: Value(now)));
   }
 
   Future<void> updateTastingNote(TastingNote note) async {
@@ -552,6 +600,8 @@ class AppDatabase extends _$AppDatabase {
       type: r.type == null ? null : WineType.values.byName(r.type!),
       grapeVarieties: (jsonDecode(r.grapeVarietiesJson) as List).cast<String>(),
       imagePath: r.imagePath,
+      portrait: r.portrait,
+      portraitSource: r.portraitSource,
       isWishlisted: r.isWishlisted,
       isArchived: r.isArchived);
   Purchase _purchase(PurchaseRecord r) => Purchase(
@@ -573,11 +623,13 @@ class AppDatabase extends _$AppDatabase {
       status: BottleStatus.values.byName(r.status),
       statusChangedAt: r.statusChangedAt,
       imagePath: r.imagePath,
+      cellarSlot: r.cellarSlot,
       storageLocation: r.storageLocation);
   TastingNote _note(TastingNoteRecord r) => TastingNote(
       id: r.id,
       wineId: r.wineId,
       bottleId: r.bottleId,
+      externalTasting: r.externalTasting,
       tastedAt: r.tastedAt,
       rating: r.rating,
       imagePath: r.imagePath,

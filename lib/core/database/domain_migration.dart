@@ -2,7 +2,9 @@ part of 'app_database.dart';
 
 extension _DomainMigration on AppDatabase {
   Future<void> _upgrade(Migrator m, int from, int to) async {
-    if (from != 1 || to != 2) throw StateError('지원하지 않는 데이터 버전: $from → $to');
+    if (from < 1 || to > 3 || from >= to) {
+      throw StateError('지원하지 않는 데이터 버전: $from → $to');
+    }
     String? recoveryPath;
     try {
       final databases = await customSelect('PRAGMA database_list').get();
@@ -11,16 +13,18 @@ extension _DomainMigration on AppDatabase {
           .read<String>('file');
       if (file.isNotEmpty) {
         recoveryPath =
-            '$file.v1-backup-${DateTime.now().microsecondsSinceEpoch}.sqlite';
+            '$file.v$from-backup-${DateTime.now().microsecondsSinceEpoch}.sqlite';
         // VACUUM INTO creates a consistent SQLite snapshot, including WAL data.
         // It must run outside the migration transaction.
         await customStatement('VACUUM INTO ?', [recoveryPath]);
       }
       await customStatement('PRAGMA foreign_keys = OFF');
       await transaction(() async {
-        await _validateV1();
+        if (from == 1) await _validateV1();
         await m.runMigrationSteps(
-            from: from, to: to, steps: migrationSteps(from1To2: _migrateV1));
+            from: from,
+            to: to,
+            steps: migrationSteps(from1To2: _migrateV1, from2To3: _migrateV2));
         final violations = await customSelect('PRAGMA foreign_key_check').get();
         if (violations.isNotEmpty) throw StateError('이전 후 외래 키 불일치');
         await _installDomainConstraints();
@@ -30,6 +34,23 @@ extension _DomainMigration on AppDatabase {
           '${recoveryPath == null ? '' : ' 복구 사본: $recoveryPath'} 원인: $error');
     } finally {
       await customStatement('PRAGMA foreign_keys = ON');
+    }
+  }
+
+  Future<void> _migrateV2(Migrator m, Schema3 schema) async {
+    await m.addColumn(schema.bottleRecords, schema.bottleRecords.cellarSlot);
+    await m.addColumn(schema.wineRecords, schema.wineRecords.portrait);
+    await m.addColumn(schema.wineRecords, schema.wineRecords.portraitSource);
+    await m.addColumn(
+        schema.tastingNoteRecords, schema.tastingNoteRecords.externalTasting);
+    final rows = await customSelect(
+            "SELECT id FROM bottle_records WHERE status = 'inStock' ORDER BY created_at, wine_id, id")
+        .get();
+    final grid = CellarGrid();
+    for (final row in rows) {
+      await customStatement(
+          'UPDATE bottle_records SET cellar_slot = ? WHERE id = ?',
+          [grid.take(), row.read<String>('id')]);
     }
   }
 

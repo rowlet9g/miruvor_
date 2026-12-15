@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:miruvor/core/models/wine_type.dart';
 
 enum VintageKind { year, nonVintage, unknown }
@@ -14,6 +15,8 @@ class Wine {
     this.type,
     this.grapeVarieties = const [],
     this.imagePath,
+    this.portrait,
+    this.portraitSource,
     this.isWishlisted = false,
     this.isArchived = false,
   }) : vintageKind = vintageKind ??
@@ -29,6 +32,8 @@ class Wine {
   final WineType? type;
   final List<String> grapeVarieties;
   final String? imagePath;
+  final Uint8List? portrait;
+  final String? portraitSource;
   final bool isWishlisted;
   final bool isArchived;
 

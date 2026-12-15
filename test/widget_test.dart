@@ -8,17 +8,18 @@ import 'support/widget_helpers.dart';
 void main() {
   testWidgets('Miruvor renders the home shell', (tester) async {
     final store = await pumpApp(tester);
-    expect(find.text('Miruvor'), findsOneWidget);
-    expect(find.text('보유 병수'), findsOneWidget);
-    expect(find.text('최근 등록'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, '내 셀러'), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.text('0종 · 0병'), findsOneWidget);
+    expect(find.text('입고'), findsOneWidget);
     await disposeApp(tester, store);
   });
 
   testWidgets('Bottom navigation opens tasting notes', (tester) async {
     final store = await pumpApp(tester);
-    await tap(tester, find.text('Notes'));
-    expect(find.text('Tasting Notes'), findsOneWidget);
-    expect(find.text('테이스팅 노트 추가'), findsOneWidget);
+    await openTab(tester, '시음 노트');
+    expect(find.text('내 셀러에서'), findsOneWidget);
+    expect(find.text('외부 시음'), findsOneWidget);
     await disposeApp(tester, store);
   });
 
@@ -26,7 +27,8 @@ void main() {
       'Wine registration creates no purchase; purchases and repurchases reuse it',
       (tester) async {
     final store = await pumpApp(tester);
-    await tap(tester, find.byIcon(Icons.add));
+    await openTab(tester, '와인 찾기');
+    await tap(tester, find.text('이름으로 찾기'));
     await enter(tester, '이름', 'Test Wine');
     await tap(tester, find.widgetWithText(FilledButton, '저장'));
     expect(await store.database.select(store.database.purchaseRecords).get(),
@@ -35,6 +37,7 @@ void main() {
         isEmpty);
     final wine = (await store.database.catalogSnapshot()).single.wine;
     expect(wine.producer, isNull);
+    await tap(tester, find.byTooltip('닫기'));
     await openCatalog(tester);
     await tap(tester, find.textContaining('Test Wine'));
     await tap(tester, find.text('구매 추가'));
@@ -164,16 +167,16 @@ void main() {
         acidity: 3,
         body: 4);
     await tester.pumpAndSettle();
-    await tap(tester, find.text('Notes'));
+    await openTab(tester, '시음 노트');
     await tap(tester, find.byTooltip('노트 작업'));
     await tap(tester, find.text('수정'));
     await enter(tester, '평점', '3.5');
     await pickDate(tester, '시음일', '4');
     await enter(tester, '페어링 음식', 'Steak');
     await tap(tester, find.widgetWithText(FilledButton, '수정 저장'));
-    expect(find.textContaining('3.5 / 5.0'), findsOneWidget);
+    expect(find.text('3.5 '), findsOneWidget);
     expect(find.textContaining('2026.05.04'), findsOneWidget);
-    expect(find.text('Pairing: Steak'), findsOneWidget);
+    expect(find.text('페어링 · Steak'), findsOneWidget);
     final note = (await store.notesForWine(id)).single;
     expect(note.acidity, 3);
     expect(note.body, 4);

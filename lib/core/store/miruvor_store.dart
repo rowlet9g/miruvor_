@@ -132,6 +132,92 @@ class MiruvorStore extends ChangeNotifier {
           storageLocation: storageLocation,
           status: status));
 
+  Future<void> setWishlist(String id, bool value) =>
+      _write(() => _database.setWishlist(id, value));
+  Future<void> moveBottle(String id, int slot) =>
+      _write(() => _database.moveBottle(id, slot));
+
+  Future<void> saveProduct(
+          {required String wineId,
+          required String source,
+          Uint8List? pixels,
+          int? price,
+          int? volumeMl,
+          String? note}) =>
+      _write(() async {
+        if (pixels != null && pixels.length != 10 * 31 * 4) {
+          throw ArgumentError('잘못된 도트 이미지');
+        }
+        final wine = await findWine(wineId);
+        if (wine == null) throw StateError('와인 기록이 없습니다.');
+        await _database.setPortrait(
+            wineId,
+            pixels ?? (wine.portraitSource == source ? wine.portrait : null),
+            source);
+        if (price != null) {
+          await _database.insertPriceObservation(PriceObservation(
+              id: _uuid.v4(),
+              wineId: wineId,
+              price: price,
+              sourceName: '데일리샷',
+              url: source,
+              volumeMl: volumeMl,
+              observedAt: DateTime.now(),
+              note: note,
+              isInStock: true));
+        }
+      });
+
+  Future<void> clearProduct(String wineId) =>
+      _write(() => _database.setPortrait(wineId, null, null));
+
+  /// Purchases and gifts use the same picker. Commit the wish change only with the intake.
+  Future<String> receiveStock(
+          {required String wineId,
+          required bool gift,
+          required int quantity,
+          int? unitPrice,
+          String? location,
+          int? preferredSlot,
+          bool removeWish = false,
+          int? volumeMl}) =>
+      _write(() async {
+        if (quantity < 1 ||
+            quantity > 999 ||
+            (unitPrice != null && unitPrice < 0)) {
+          throw ArgumentError('잘못된 수량 또는 가격');
+        }
+        final purchaseId = gift ? null : _uuid.v4();
+        final bottles = List.generate(
+            quantity,
+            (i) => Bottle(
+                id: _uuid.v4(),
+                wineId: wineId,
+                purchaseId: purchaseId,
+                acquisitionKind:
+                    gift ? AcquisitionKind.gift : AcquisitionKind.purchase,
+                storageLocation: _text(location),
+                cellarSlot: i == 0 ? preferredSlot : null,
+                volumeMl: volumeMl));
+        if (purchaseId == null) {
+          for (final b in bottles) {
+            await _database.insertBottle(b);
+          }
+        } else {
+          await _database.insertPurchase(
+              Purchase(
+                  id: purchaseId,
+                  wineId: wineId,
+                  purchasedQuantity: quantity,
+                  volumeMl: volumeMl,
+                  totalPaidKrw:
+                      unitPrice == null ? null : unitPrice * quantity),
+              bottles);
+        }
+        if (removeWish) await _database.setWishlist(wineId, false);
+        return bottles.first.id;
+      });
+
   Future<String> _insertPurchase({
     required String wineId,
     required int purchasedQuantity,
@@ -311,11 +397,15 @@ class MiruvorStore extends ChangeNotifier {
     int? sweetness,
     String? memo,
     BuyAgain? buyAgain,
+    bool? externalTasting,
+    bool wishlist = false,
     bool consumeBottle = false,
   }) =>
       _write(() async {
         final id = _uuid.v4();
+        if (wishlist) await _database.setWishlist(wineId, true);
         await _database.insertTastingNote(TastingNote(
+            externalTasting: externalTasting,
             id: id,
             wineId: wineId,
             bottleId: bottleId,

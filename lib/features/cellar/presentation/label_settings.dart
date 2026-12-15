@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:miruvor/core/labels/label_key.dart';
 
-enum LabelAction { settings, scan, scanAndSearch, search }
+enum LabelAction { settings, scan, scanAndSearch, search, product }
 
 Future<LabelAction?> showLabelSettings(BuildContext context,
     {LabelAction action = LabelAction.settings}) {
@@ -84,7 +84,8 @@ class _LabelSettingsState extends State<_LabelSettings> {
   @override
   Widget build(BuildContext context) {
     final scan = widget.action == LabelAction.scan;
-    final searchOnly = widget.action == LabelAction.search;
+    final product = widget.action == LabelAction.product;
+    final searchOnly = widget.action == LabelAction.search || product;
     return AlertDialog(
       scrollable: true,
       title: Text(_deleting
@@ -115,7 +116,10 @@ class _LabelSettingsState extends State<_LabelSettings> {
                 value: _search,
                 onChanged: (value) => setState(() => _search = value == true),
               ),
-            ] else if (searchOnly)
+            ] else if (product)
+              const Text(
+                  '와인 이름·생산자·종류·빈티지·국가를 OpenAI에 보내 데일리샷 상품을 검색합니다. 사진은 보내지 않습니다. API 사용료가 발생합니다.')
+            else if (searchOnly)
               const Text(
                   '입력한 이름·생산자·종류·빈티지·국가·지역을 OpenAI에 보내 빈칸을 웹에서 검색합니다. 사진은 보내지 않으며 API 사용료가 발생합니다.')
             else

@@ -18,6 +18,8 @@ class WineRecords extends Table with RecordTimes {
       text().withDefault(const Constant('[]'))();
   TextColumn get imagePath => text().nullable()();
   BoolColumn get isWishlisted => boolean().withDefault(const Constant(false))();
+  BlobColumn get portrait => blob().nullable()();
+  TextColumn get portraitSource => text().nullable()();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -66,6 +68,7 @@ class BottleRecords extends Table with RecordTimes {
   TextColumn get status => text().withDefault(const Constant('inStock'))();
   DateTimeColumn get statusChangedAt => dateTime().nullable()();
   TextColumn get imagePath => text().nullable()();
+  IntColumn get cellarSlot => integer().nullable()();
   TextColumn get storageLocation => text().nullable()();
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -87,6 +90,7 @@ class TastingNoteRecords extends Table with RecordTimes {
   TextColumn get bottleId => text()
       .nullable()
       .references(BottleRecords, #id, onDelete: KeyAction.setNull)();
+  BoolColumn get externalTasting => boolean().nullable()();
   DateTimeColumn get tastedAt => dateTime().nullable()();
   RealColumn get rating => real().nullable()();
   TextColumn get imagePath => text().nullable()();

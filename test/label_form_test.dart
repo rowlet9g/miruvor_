@@ -254,7 +254,8 @@ void main() {
       'Home settings rejects an ID and supports key rotation and removal',
       (tester) async {
     final appStore = await pumpApp(tester);
-    await tap(tester, find.byTooltip('AI 라벨 설정'));
+    await tap(tester, find.byTooltip('설정'));
+    await tap(tester, find.text('AI 라벨 설정'));
     final input = find.descendant(
         of: find.byType(AlertDialog), matching: find.byType(TextField));
     expect(tester.widget<TextField>(input).obscureText, isTrue);
@@ -264,12 +265,14 @@ void main() {
     await tester.enterText(input, 'sk-first-placeholder');
     await tap(tester, find.text('키 저장'));
     expect(await LabelKey.read(), 'sk-first-placeholder');
-    await tap(tester, find.byTooltip('AI 라벨 설정'));
+    await tap(tester, find.byTooltip('설정'));
+    await tap(tester, find.text('AI 라벨 설정'));
     expect(tester.widget<TextField>(input).controller!.text, isEmpty);
     await tester.enterText(input, 'sk-replacement-placeholder');
     await tap(tester, find.text('변경 저장'));
     expect(await LabelKey.read(), 'sk-replacement-placeholder');
-    await tap(tester, find.byTooltip('AI 라벨 설정'));
+    await tap(tester, find.byTooltip('설정'));
+    await tap(tester, find.text('AI 라벨 설정'));
     await tap(tester, find.text('기기에서 키 삭제'));
     expect(await LabelKey.exists(), true);
     await tap(tester, find.text('삭제'));

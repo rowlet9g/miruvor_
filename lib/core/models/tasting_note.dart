@@ -4,6 +4,7 @@ class TastingNote {
   const TastingNote({
     required this.id,
     required this.wineId,
+    this.externalTasting,
     this.tastedAt,
     this.rating,
     this.bottleId,
@@ -22,6 +23,7 @@ class TastingNote {
   final String id;
   final String wineId;
   final String? bottleId;
+  final bool? externalTasting;
   final DateTime? tastedAt;
   final double? rating;
   final String? imagePath;

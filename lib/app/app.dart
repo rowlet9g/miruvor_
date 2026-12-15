@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:miruvor/app/theme.dart';
 import 'package:miruvor/core/database/app_database.dart';
 import 'package:miruvor/core/store/miruvor_scope.dart';
@@ -25,6 +27,12 @@ class _MiruvorAppState extends State<MiruvorApp> {
   void initState() {
     super.initState();
     _ownsStore = widget.store == null;
+    if (_ownsStore) {
+      LicenseRegistry.addLicense(() async* {
+        yield LicenseEntryWithLineBreaks(
+            ['Galmuri11'], await rootBundle.loadString('assets/fonts/OFL.md'));
+      });
+    }
     _store = widget.store ?? MiruvorStore(database: AppDatabase());
   }
 

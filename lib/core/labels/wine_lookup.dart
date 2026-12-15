@@ -35,7 +35,7 @@ Start the answer with a JSON object, no markdown. Use only the requested keys. E
         }),
       };
 
-  WineFacts parse(List<dynamic> output) {
+  static ({Map data, Set<Uri> sources}) sourcedObject(List<dynamic> output) {
     final sources = <Uri>{};
     bool searched = false;
     String? text;
@@ -76,6 +76,11 @@ Start the answer with a JSON object, no markdown. Use only the requested keys. E
     if (start < 0 || end < start) throw const FormatException();
     final data = jsonDecode(text.substring(start, end + 1));
     if (data is! Map) throw const FormatException();
+    return (data: data, sources: sources);
+  }
+
+  WineFacts parse(List<dynamic> output) {
+    final (:data, :sources) = sourcedObject(output);
     final accepted = const LabelDraft().toJson();
     final links = <String, Uri>{};
     for (final key in ['country', 'region', 'grapes']) {

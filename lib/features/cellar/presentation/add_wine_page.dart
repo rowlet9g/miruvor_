@@ -11,9 +11,16 @@ import 'package:miruvor/features/shared/presentation/photo_picker_field.dart';
 
 class AddWinePage extends StatefulWidget {
   const AddWinePage(
-      {this.initialWine, this.onCreated, this.labelClient, super.key});
+      {this.initialWine,
+      this.initialPhoto,
+      this.onProduct,
+      this.onCreated,
+      this.labelClient,
+      super.key});
   final LabelClient? labelClient;
   final Wine? initialWine;
+  final String? initialPhoto;
+  final VoidCallback? onProduct;
   final ValueChanged<String>? onCreated;
   @override
   State<AddWinePage> createState() => _AddWinePageState();
@@ -31,6 +38,7 @@ class _AddWinePageState extends State<AddWinePage> {
   VintageKind _vintageKind = VintageKind.unknown;
   String? _photo;
   bool _saving = false;
+  bool _product = false;
   bool _reading = false;
   bool _searching = false;
   int _photoRevision = 0;
@@ -39,6 +47,12 @@ class _AddWinePageState extends State<AddWinePage> {
   @override
   void initState() {
     super.initState();
+    _photo = widget.initialPhoto;
+    if (_photo != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _readLabel();
+      });
+    }
     final wine = widget.initialWine;
     if (wine != null) {
       _name.text = wine.name ?? '';
@@ -70,7 +84,7 @@ class _AddWinePageState extends State<AddWinePage> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text('이름 또는 사진으로 등록할 수 있습니다. 구매와 병은 상세 화면에서 추가하세요.'),
+                const Text('이름 또는 사진으로 등록하세요. 와인 정보만 저장해도 됩니다.'),
                 const SizedBox(height: 12),
                 PhotoPickerField(
                     imagePath: _photo,
@@ -181,9 +195,17 @@ class _AddWinePageState extends State<AddWinePage> {
                 TextFormField(
                     controller: _grapes,
                     decoration: const InputDecoration(labelText: '포도 품종')),
+                if (widget.onProduct != null)
+                  CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: const Text('저장 후 데일리샷 상품 확인'),
+                      subtitle: const Text('정면 병 이미지와 가격을 연결합니다.'),
+                      value: _product,
+                      onChanged: (v) => setState(() => _product = v!)),
                 const SizedBox(height: 20),
                 FilledButton(
-                    onPressed: _saving ? null : _save,
+                    onPressed: _saving || _reading ? null : _save,
                     child: Text(_saving
                         ? '저장 중'
                         : widget.initialWine == null
@@ -306,7 +328,10 @@ class _AddWinePageState extends State<AddWinePage> {
         return;
       }
       setState(() {
-        if (selected.contains(LabelField.name)) _name.text = draft.name!;
+        if (selected.contains(LabelField.name)) {
+          _name.text = draft.name!;
+          if (!searchOnly) _product = true;
+        }
         if (selected.contains(LabelField.producer)) {
           _producer.text = draft.producer!;
         }
@@ -341,6 +366,43 @@ class _AddWinePageState extends State<AddWinePage> {
     String? imported;
     try {
       final original = widget.initialWine;
+      if (original == null &&
+          _text(_name) != null &&
+          widget.onCreated != null) {
+        final matches = (await store.database.catalogSnapshot())
+            .map((e) => e.wine)
+            .where((w) =>
+                !w.isArchived &&
+                w.name?.trim().toLowerCase() == _text(_name)!.toLowerCase())
+            .toList();
+        if (!mounted) return;
+        if (matches.isNotEmpty) {
+          final reuse = await showDialog<Wine?>(
+              context: context,
+              builder: (ctx) =>
+                  SimpleDialog(title: const Text('같은 이름의 와인이 있어요'), children: [
+                    for (final w in matches)
+                      SimpleDialogOption(
+                          onPressed: () => Navigator.pop(ctx, w),
+                          child: Text(
+                              '${w.displayName} ${w.displayVintage}\n${w.producer ?? '생산자 미상'} · 기존 기록 사용')),
+                    SimpleDialogOption(
+                        onPressed: () => Navigator.pop(ctx, const Wine(id: '')),
+                        child: const Text('새 와인으로 저장'))
+                  ]));
+          if (!mounted) return;
+          if (reuse == null) {
+            setState(() => _saving = false);
+            return;
+          }
+          if (reuse.id.isNotEmpty) {
+            if (_product) widget.onProduct?.call();
+            widget.onCreated!(reuse.id);
+            Navigator.pop(context, true);
+            return;
+          }
+        }
+      }
       var photo = _photo;
       if (photo != null && photo != original?.imagePath) {
         photo = imported = await store.importImage(photo, prefix: 'wine');
@@ -363,6 +425,7 @@ class _AddWinePageState extends State<AddWinePage> {
             type: _type,
             grapeVarieties: grapes,
             imagePath: photo);
+        if (_product) widget.onProduct?.call();
         widget.onCreated?.call(wineId);
       } else {
         await store.saveWine(Wine(

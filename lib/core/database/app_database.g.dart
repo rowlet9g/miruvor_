@@ -91,6 +91,18 @@ class $WineRecordsTable extends WineRecords
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("is_wishlisted" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _portraitMeta =
+      const VerificationMeta('portrait');
+  @override
+  late final GeneratedColumn<Uint8List> portrait = GeneratedColumn<Uint8List>(
+      'portrait', aliasedName, true,
+      type: DriftSqlType.blob, requiredDuringInsert: false);
+  static const VerificationMeta _portraitSourceMeta =
+      const VerificationMeta('portraitSource');
+  @override
+  late final GeneratedColumn<String> portraitSource = GeneratedColumn<String>(
+      'portrait_source', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _isArchivedMeta =
       const VerificationMeta('isArchived');
   @override
@@ -116,6 +128,8 @@ class $WineRecordsTable extends WineRecords
         grapeVarietiesJson,
         imagePath,
         isWishlisted,
+        portrait,
+        portraitSource,
         isArchived
       ];
   @override
@@ -189,6 +203,16 @@ class $WineRecordsTable extends WineRecords
           isWishlisted.isAcceptableOrUnknown(
               data['is_wishlisted']!, _isWishlistedMeta));
     }
+    if (data.containsKey('portrait')) {
+      context.handle(_portraitMeta,
+          portrait.isAcceptableOrUnknown(data['portrait']!, _portraitMeta));
+    }
+    if (data.containsKey('portrait_source')) {
+      context.handle(
+          _portraitSourceMeta,
+          portraitSource.isAcceptableOrUnknown(
+              data['portrait_source']!, _portraitSourceMeta));
+    }
     if (data.containsKey('is_archived')) {
       context.handle(
           _isArchivedMeta,
@@ -230,6 +254,10 @@ class $WineRecordsTable extends WineRecords
           .read(DriftSqlType.string, data['${effectivePrefix}image_path']),
       isWishlisted: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_wishlisted'])!,
+      portrait: attachedDatabase.typeMapping
+          .read(DriftSqlType.blob, data['${effectivePrefix}portrait']),
+      portraitSource: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}portrait_source']),
       isArchived: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_archived'])!,
     );
@@ -255,6 +283,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
   final String grapeVarietiesJson;
   final String? imagePath;
   final bool isWishlisted;
+  final Uint8List? portrait;
+  final String? portraitSource;
   final bool isArchived;
   const WineRecord(
       {required this.createdAt,
@@ -270,6 +300,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       required this.grapeVarietiesJson,
       this.imagePath,
       required this.isWishlisted,
+      this.portrait,
+      this.portraitSource,
       required this.isArchived});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -303,6 +335,12 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       map['image_path'] = Variable<String>(imagePath);
     }
     map['is_wishlisted'] = Variable<bool>(isWishlisted);
+    if (!nullToAbsent || portrait != null) {
+      map['portrait'] = Variable<Uint8List>(portrait);
+    }
+    if (!nullToAbsent || portraitSource != null) {
+      map['portrait_source'] = Variable<String>(portraitSource);
+    }
     map['is_archived'] = Variable<bool>(isArchived);
     return map;
   }
@@ -333,6 +371,12 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
           ? const Value.absent()
           : Value(imagePath),
       isWishlisted: Value(isWishlisted),
+      portrait: portrait == null && nullToAbsent
+          ? const Value.absent()
+          : Value(portrait),
+      portraitSource: portraitSource == null && nullToAbsent
+          ? const Value.absent()
+          : Value(portraitSource),
       isArchived: Value(isArchived),
     );
   }
@@ -355,6 +399,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
           serializer.fromJson<String>(json['grapeVarietiesJson']),
       imagePath: serializer.fromJson<String?>(json['imagePath']),
       isWishlisted: serializer.fromJson<bool>(json['isWishlisted']),
+      portrait: serializer.fromJson<Uint8List?>(json['portrait']),
+      portraitSource: serializer.fromJson<String?>(json['portraitSource']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
     );
   }
@@ -375,6 +421,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       'grapeVarietiesJson': serializer.toJson<String>(grapeVarietiesJson),
       'imagePath': serializer.toJson<String?>(imagePath),
       'isWishlisted': serializer.toJson<bool>(isWishlisted),
+      'portrait': serializer.toJson<Uint8List?>(portrait),
+      'portraitSource': serializer.toJson<String?>(portraitSource),
       'isArchived': serializer.toJson<bool>(isArchived),
     };
   }
@@ -393,6 +441,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
           String? grapeVarietiesJson,
           Value<String?> imagePath = const Value.absent(),
           bool? isWishlisted,
+          Value<Uint8List?> portrait = const Value.absent(),
+          Value<String?> portraitSource = const Value.absent(),
           bool? isArchived}) =>
       WineRecord(
         createdAt: createdAt ?? this.createdAt,
@@ -408,6 +458,9 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
         grapeVarietiesJson: grapeVarietiesJson ?? this.grapeVarietiesJson,
         imagePath: imagePath.present ? imagePath.value : this.imagePath,
         isWishlisted: isWishlisted ?? this.isWishlisted,
+        portrait: portrait.present ? portrait.value : this.portrait,
+        portraitSource:
+            portraitSource.present ? portraitSource.value : this.portraitSource,
         isArchived: isArchived ?? this.isArchived,
       );
   WineRecord copyWithCompanion(WineRecordsCompanion data) {
@@ -430,6 +483,10 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       isWishlisted: data.isWishlisted.present
           ? data.isWishlisted.value
           : this.isWishlisted,
+      portrait: data.portrait.present ? data.portrait.value : this.portrait,
+      portraitSource: data.portraitSource.present
+          ? data.portraitSource.value
+          : this.portraitSource,
       isArchived:
           data.isArchived.present ? data.isArchived.value : this.isArchived,
     );
@@ -451,6 +508,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
           ..write('grapeVarietiesJson: $grapeVarietiesJson, ')
           ..write('imagePath: $imagePath, ')
           ..write('isWishlisted: $isWishlisted, ')
+          ..write('portrait: $portrait, ')
+          ..write('portraitSource: $portraitSource, ')
           ..write('isArchived: $isArchived')
           ..write(')'))
         .toString();
@@ -471,6 +530,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       grapeVarietiesJson,
       imagePath,
       isWishlisted,
+      $driftBlobEquality.hash(portrait),
+      portraitSource,
       isArchived);
   @override
   bool operator ==(Object other) =>
@@ -489,6 +550,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
           other.grapeVarietiesJson == this.grapeVarietiesJson &&
           other.imagePath == this.imagePath &&
           other.isWishlisted == this.isWishlisted &&
+          $driftBlobEquality.equals(other.portrait, this.portrait) &&
+          other.portraitSource == this.portraitSource &&
           other.isArchived == this.isArchived);
 }
 
@@ -506,6 +569,8 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
   final Value<String> grapeVarietiesJson;
   final Value<String?> imagePath;
   final Value<bool> isWishlisted;
+  final Value<Uint8List?> portrait;
+  final Value<String?> portraitSource;
   final Value<bool> isArchived;
   final Value<int> rowid;
   const WineRecordsCompanion({
@@ -522,6 +587,8 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
     this.grapeVarietiesJson = const Value.absent(),
     this.imagePath = const Value.absent(),
     this.isWishlisted = const Value.absent(),
+    this.portrait = const Value.absent(),
+    this.portraitSource = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -539,6 +606,8 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
     this.grapeVarietiesJson = const Value.absent(),
     this.imagePath = const Value.absent(),
     this.isWishlisted = const Value.absent(),
+    this.portrait = const Value.absent(),
+    this.portraitSource = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : createdAt = Value(createdAt),
@@ -557,6 +626,8 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
     Expression<String>? grapeVarietiesJson,
     Expression<String>? imagePath,
     Expression<bool>? isWishlisted,
+    Expression<Uint8List>? portrait,
+    Expression<String>? portraitSource,
     Expression<bool>? isArchived,
     Expression<int>? rowid,
   }) {
@@ -575,6 +646,8 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
         'grape_varieties_json': grapeVarietiesJson,
       if (imagePath != null) 'image_path': imagePath,
       if (isWishlisted != null) 'is_wishlisted': isWishlisted,
+      if (portrait != null) 'portrait': portrait,
+      if (portraitSource != null) 'portrait_source': portraitSource,
       if (isArchived != null) 'is_archived': isArchived,
       if (rowid != null) 'rowid': rowid,
     });
@@ -594,6 +667,8 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
       Value<String>? grapeVarietiesJson,
       Value<String?>? imagePath,
       Value<bool>? isWishlisted,
+      Value<Uint8List?>? portrait,
+      Value<String?>? portraitSource,
       Value<bool>? isArchived,
       Value<int>? rowid}) {
     return WineRecordsCompanion(
@@ -610,6 +685,8 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
       grapeVarietiesJson: grapeVarietiesJson ?? this.grapeVarietiesJson,
       imagePath: imagePath ?? this.imagePath,
       isWishlisted: isWishlisted ?? this.isWishlisted,
+      portrait: portrait ?? this.portrait,
+      portraitSource: portraitSource ?? this.portraitSource,
       isArchived: isArchived ?? this.isArchived,
       rowid: rowid ?? this.rowid,
     );
@@ -657,6 +734,12 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
     if (isWishlisted.present) {
       map['is_wishlisted'] = Variable<bool>(isWishlisted.value);
     }
+    if (portrait.present) {
+      map['portrait'] = Variable<Uint8List>(portrait.value);
+    }
+    if (portraitSource.present) {
+      map['portrait_source'] = Variable<String>(portraitSource.value);
+    }
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
     }
@@ -682,6 +765,8 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
           ..write('grapeVarietiesJson: $grapeVarietiesJson, ')
           ..write('imagePath: $imagePath, ')
           ..write('isWishlisted: $isWishlisted, ')
+          ..write('portrait: $portrait, ')
+          ..write('portraitSource: $portraitSource, ')
           ..write('isArchived: $isArchived, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1292,6 +1377,12 @@ class $BottleRecordsTable extends BottleRecords
   late final GeneratedColumn<String> imagePath = GeneratedColumn<String>(
       'image_path', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _cellarSlotMeta =
+      const VerificationMeta('cellarSlot');
+  @override
+  late final GeneratedColumn<int> cellarSlot = GeneratedColumn<int>(
+      'cellar_slot', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   static const VerificationMeta _storageLocationMeta =
       const VerificationMeta('storageLocation');
   @override
@@ -1311,6 +1402,7 @@ class $BottleRecordsTable extends BottleRecords
         status,
         statusChangedAt,
         imagePath,
+        cellarSlot,
         storageLocation
       ];
   @override
@@ -1380,6 +1472,12 @@ class $BottleRecordsTable extends BottleRecords
       context.handle(_imagePathMeta,
           imagePath.isAcceptableOrUnknown(data['image_path']!, _imagePathMeta));
     }
+    if (data.containsKey('cellar_slot')) {
+      context.handle(
+          _cellarSlotMeta,
+          cellarSlot.isAcceptableOrUnknown(
+              data['cellar_slot']!, _cellarSlotMeta));
+    }
     if (data.containsKey('storage_location')) {
       context.handle(
           _storageLocationMeta,
@@ -1417,6 +1515,8 @@ class $BottleRecordsTable extends BottleRecords
           DriftSqlType.dateTime, data['${effectivePrefix}status_changed_at']),
       imagePath: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}image_path']),
+      cellarSlot: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}cellar_slot']),
       storageLocation: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}storage_location']),
     );
@@ -1440,6 +1540,7 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
   final String status;
   final DateTime? statusChangedAt;
   final String? imagePath;
+  final int? cellarSlot;
   final String? storageLocation;
   const BottleRecord(
       {required this.createdAt,
@@ -1453,6 +1554,7 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
       required this.status,
       this.statusChangedAt,
       this.imagePath,
+      this.cellarSlot,
       this.storageLocation});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1479,6 +1581,9 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
     }
     if (!nullToAbsent || imagePath != null) {
       map['image_path'] = Variable<String>(imagePath);
+    }
+    if (!nullToAbsent || cellarSlot != null) {
+      map['cellar_slot'] = Variable<int>(cellarSlot);
     }
     if (!nullToAbsent || storageLocation != null) {
       map['storage_location'] = Variable<String>(storageLocation);
@@ -1511,6 +1616,9 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
       imagePath: imagePath == null && nullToAbsent
           ? const Value.absent()
           : Value(imagePath),
+      cellarSlot: cellarSlot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cellarSlot),
       storageLocation: storageLocation == null && nullToAbsent
           ? const Value.absent()
           : Value(storageLocation),
@@ -1532,6 +1640,7 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
       status: serializer.fromJson<String>(json['status']),
       statusChangedAt: serializer.fromJson<DateTime?>(json['statusChangedAt']),
       imagePath: serializer.fromJson<String?>(json['imagePath']),
+      cellarSlot: serializer.fromJson<int?>(json['cellarSlot']),
       storageLocation: serializer.fromJson<String?>(json['storageLocation']),
     );
   }
@@ -1550,6 +1659,7 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
       'status': serializer.toJson<String>(status),
       'statusChangedAt': serializer.toJson<DateTime?>(statusChangedAt),
       'imagePath': serializer.toJson<String?>(imagePath),
+      'cellarSlot': serializer.toJson<int?>(cellarSlot),
       'storageLocation': serializer.toJson<String?>(storageLocation),
     };
   }
@@ -1566,6 +1676,7 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
           String? status,
           Value<DateTime?> statusChangedAt = const Value.absent(),
           Value<String?> imagePath = const Value.absent(),
+          Value<int?> cellarSlot = const Value.absent(),
           Value<String?> storageLocation = const Value.absent()}) =>
       BottleRecord(
         createdAt: createdAt ?? this.createdAt,
@@ -1581,6 +1692,7 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
             ? statusChangedAt.value
             : this.statusChangedAt,
         imagePath: imagePath.present ? imagePath.value : this.imagePath,
+        cellarSlot: cellarSlot.present ? cellarSlot.value : this.cellarSlot,
         storageLocation: storageLocation.present
             ? storageLocation.value
             : this.storageLocation,
@@ -1604,6 +1716,8 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
           ? data.statusChangedAt.value
           : this.statusChangedAt,
       imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
+      cellarSlot:
+          data.cellarSlot.present ? data.cellarSlot.value : this.cellarSlot,
       storageLocation: data.storageLocation.present
           ? data.storageLocation.value
           : this.storageLocation,
@@ -1624,6 +1738,7 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
           ..write('status: $status, ')
           ..write('statusChangedAt: $statusChangedAt, ')
           ..write('imagePath: $imagePath, ')
+          ..write('cellarSlot: $cellarSlot, ')
           ..write('storageLocation: $storageLocation')
           ..write(')'))
         .toString();
@@ -1642,6 +1757,7 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
       status,
       statusChangedAt,
       imagePath,
+      cellarSlot,
       storageLocation);
   @override
   bool operator ==(Object other) =>
@@ -1658,6 +1774,7 @@ class BottleRecord extends DataClass implements Insertable<BottleRecord> {
           other.status == this.status &&
           other.statusChangedAt == this.statusChangedAt &&
           other.imagePath == this.imagePath &&
+          other.cellarSlot == this.cellarSlot &&
           other.storageLocation == this.storageLocation);
 }
 
@@ -1673,6 +1790,7 @@ class BottleRecordsCompanion extends UpdateCompanion<BottleRecord> {
   final Value<String> status;
   final Value<DateTime?> statusChangedAt;
   final Value<String?> imagePath;
+  final Value<int?> cellarSlot;
   final Value<String?> storageLocation;
   final Value<int> rowid;
   const BottleRecordsCompanion({
@@ -1687,6 +1805,7 @@ class BottleRecordsCompanion extends UpdateCompanion<BottleRecord> {
     this.status = const Value.absent(),
     this.statusChangedAt = const Value.absent(),
     this.imagePath = const Value.absent(),
+    this.cellarSlot = const Value.absent(),
     this.storageLocation = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1702,6 +1821,7 @@ class BottleRecordsCompanion extends UpdateCompanion<BottleRecord> {
     this.status = const Value.absent(),
     this.statusChangedAt = const Value.absent(),
     this.imagePath = const Value.absent(),
+    this.cellarSlot = const Value.absent(),
     this.storageLocation = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : createdAt = Value(createdAt),
@@ -1719,6 +1839,7 @@ class BottleRecordsCompanion extends UpdateCompanion<BottleRecord> {
     Expression<String>? status,
     Expression<DateTime>? statusChangedAt,
     Expression<String>? imagePath,
+    Expression<int>? cellarSlot,
     Expression<String>? storageLocation,
     Expression<int>? rowid,
   }) {
@@ -1734,6 +1855,7 @@ class BottleRecordsCompanion extends UpdateCompanion<BottleRecord> {
       if (status != null) 'status': status,
       if (statusChangedAt != null) 'status_changed_at': statusChangedAt,
       if (imagePath != null) 'image_path': imagePath,
+      if (cellarSlot != null) 'cellar_slot': cellarSlot,
       if (storageLocation != null) 'storage_location': storageLocation,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1751,6 +1873,7 @@ class BottleRecordsCompanion extends UpdateCompanion<BottleRecord> {
       Value<String>? status,
       Value<DateTime?>? statusChangedAt,
       Value<String?>? imagePath,
+      Value<int?>? cellarSlot,
       Value<String?>? storageLocation,
       Value<int>? rowid}) {
     return BottleRecordsCompanion(
@@ -1765,6 +1888,7 @@ class BottleRecordsCompanion extends UpdateCompanion<BottleRecord> {
       status: status ?? this.status,
       statusChangedAt: statusChangedAt ?? this.statusChangedAt,
       imagePath: imagePath ?? this.imagePath,
+      cellarSlot: cellarSlot ?? this.cellarSlot,
       storageLocation: storageLocation ?? this.storageLocation,
       rowid: rowid ?? this.rowid,
     );
@@ -1806,6 +1930,9 @@ class BottleRecordsCompanion extends UpdateCompanion<BottleRecord> {
     if (imagePath.present) {
       map['image_path'] = Variable<String>(imagePath.value);
     }
+    if (cellarSlot.present) {
+      map['cellar_slot'] = Variable<int>(cellarSlot.value);
+    }
     if (storageLocation.present) {
       map['storage_location'] = Variable<String>(storageLocation.value);
     }
@@ -1829,6 +1956,7 @@ class BottleRecordsCompanion extends UpdateCompanion<BottleRecord> {
           ..write('status: $status, ')
           ..write('statusChangedAt: $statusChangedAt, ')
           ..write('imagePath: $imagePath, ')
+          ..write('cellarSlot: $cellarSlot, ')
           ..write('storageLocation: $storageLocation, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1876,6 +2004,15 @@ class $TastingNoteRecordsTable extends TastingNoteRecords
       requiredDuringInsert: false,
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'REFERENCES bottle_records (id) ON DELETE SET NULL'));
+  static const VerificationMeta _externalTastingMeta =
+      const VerificationMeta('externalTasting');
+  @override
+  late final GeneratedColumn<bool> externalTasting = GeneratedColumn<bool>(
+      'external_tasting', aliasedName, true,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("external_tasting" IN (0, 1))'));
   static const VerificationMeta _tastedAtMeta =
       const VerificationMeta('tastedAt');
   @override
@@ -1949,6 +2086,7 @@ class $TastingNoteRecordsTable extends TastingNoteRecords
         id,
         wineId,
         bottleId,
+        externalTasting,
         tastedAt,
         rating,
         imagePath,
@@ -1996,6 +2134,12 @@ class $TastingNoteRecordsTable extends TastingNoteRecords
     if (data.containsKey('bottle_id')) {
       context.handle(_bottleIdMeta,
           bottleId.isAcceptableOrUnknown(data['bottle_id']!, _bottleIdMeta));
+    }
+    if (data.containsKey('external_tasting')) {
+      context.handle(
+          _externalTastingMeta,
+          externalTasting.isAcceptableOrUnknown(
+              data['external_tasting']!, _externalTastingMeta));
     }
     if (data.containsKey('tasted_at')) {
       context.handle(_tastedAtMeta,
@@ -2064,6 +2208,8 @@ class $TastingNoteRecordsTable extends TastingNoteRecords
           .read(DriftSqlType.string, data['${effectivePrefix}wine_id'])!,
       bottleId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}bottle_id']),
+      externalTasting: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}external_tasting']),
       tastedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}tasted_at']),
       rating: attachedDatabase.typeMapping
@@ -2104,6 +2250,7 @@ class TastingNoteRecord extends DataClass
   final String id;
   final String wineId;
   final String? bottleId;
+  final bool? externalTasting;
   final DateTime? tastedAt;
   final double? rating;
   final String? imagePath;
@@ -2122,6 +2269,7 @@ class TastingNoteRecord extends DataClass
       required this.id,
       required this.wineId,
       this.bottleId,
+      this.externalTasting,
       this.tastedAt,
       this.rating,
       this.imagePath,
@@ -2145,6 +2293,9 @@ class TastingNoteRecord extends DataClass
     map['wine_id'] = Variable<String>(wineId);
     if (!nullToAbsent || bottleId != null) {
       map['bottle_id'] = Variable<String>(bottleId);
+    }
+    if (!nullToAbsent || externalTasting != null) {
+      map['external_tasting'] = Variable<bool>(externalTasting);
     }
     if (!nullToAbsent || tastedAt != null) {
       map['tasted_at'] = Variable<DateTime>(tastedAt);
@@ -2196,6 +2347,9 @@ class TastingNoteRecord extends DataClass
       bottleId: bottleId == null && nullToAbsent
           ? const Value.absent()
           : Value(bottleId),
+      externalTasting: externalTasting == null && nullToAbsent
+          ? const Value.absent()
+          : Value(externalTasting),
       tastedAt: tastedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(tastedAt),
@@ -2236,6 +2390,7 @@ class TastingNoteRecord extends DataClass
       id: serializer.fromJson<String>(json['id']),
       wineId: serializer.fromJson<String>(json['wineId']),
       bottleId: serializer.fromJson<String?>(json['bottleId']),
+      externalTasting: serializer.fromJson<bool?>(json['externalTasting']),
       tastedAt: serializer.fromJson<DateTime?>(json['tastedAt']),
       rating: serializer.fromJson<double?>(json['rating']),
       imagePath: serializer.fromJson<String?>(json['imagePath']),
@@ -2259,6 +2414,7 @@ class TastingNoteRecord extends DataClass
       'id': serializer.toJson<String>(id),
       'wineId': serializer.toJson<String>(wineId),
       'bottleId': serializer.toJson<String?>(bottleId),
+      'externalTasting': serializer.toJson<bool?>(externalTasting),
       'tastedAt': serializer.toJson<DateTime?>(tastedAt),
       'rating': serializer.toJson<double?>(rating),
       'imagePath': serializer.toJson<String?>(imagePath),
@@ -2280,6 +2436,7 @@ class TastingNoteRecord extends DataClass
           String? id,
           String? wineId,
           Value<String?> bottleId = const Value.absent(),
+          Value<bool?> externalTasting = const Value.absent(),
           Value<DateTime?> tastedAt = const Value.absent(),
           Value<double?> rating = const Value.absent(),
           Value<String?> imagePath = const Value.absent(),
@@ -2298,6 +2455,9 @@ class TastingNoteRecord extends DataClass
         id: id ?? this.id,
         wineId: wineId ?? this.wineId,
         bottleId: bottleId.present ? bottleId.value : this.bottleId,
+        externalTasting: externalTasting.present
+            ? externalTasting.value
+            : this.externalTasting,
         tastedAt: tastedAt.present ? tastedAt.value : this.tastedAt,
         rating: rating.present ? rating.value : this.rating,
         imagePath: imagePath.present ? imagePath.value : this.imagePath,
@@ -2318,6 +2478,9 @@ class TastingNoteRecord extends DataClass
       id: data.id.present ? data.id.value : this.id,
       wineId: data.wineId.present ? data.wineId.value : this.wineId,
       bottleId: data.bottleId.present ? data.bottleId.value : this.bottleId,
+      externalTasting: data.externalTasting.present
+          ? data.externalTasting.value
+          : this.externalTasting,
       tastedAt: data.tastedAt.present ? data.tastedAt.value : this.tastedAt,
       rating: data.rating.present ? data.rating.value : this.rating,
       imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
@@ -2341,6 +2504,7 @@ class TastingNoteRecord extends DataClass
           ..write('id: $id, ')
           ..write('wineId: $wineId, ')
           ..write('bottleId: $bottleId, ')
+          ..write('externalTasting: $externalTasting, ')
           ..write('tastedAt: $tastedAt, ')
           ..write('rating: $rating, ')
           ..write('imagePath: $imagePath, ')
@@ -2364,6 +2528,7 @@ class TastingNoteRecord extends DataClass
       id,
       wineId,
       bottleId,
+      externalTasting,
       tastedAt,
       rating,
       imagePath,
@@ -2385,6 +2550,7 @@ class TastingNoteRecord extends DataClass
           other.id == this.id &&
           other.wineId == this.wineId &&
           other.bottleId == this.bottleId &&
+          other.externalTasting == this.externalTasting &&
           other.tastedAt == this.tastedAt &&
           other.rating == this.rating &&
           other.imagePath == this.imagePath &&
@@ -2405,6 +2571,7 @@ class TastingNoteRecordsCompanion extends UpdateCompanion<TastingNoteRecord> {
   final Value<String> id;
   final Value<String> wineId;
   final Value<String?> bottleId;
+  final Value<bool?> externalTasting;
   final Value<DateTime?> tastedAt;
   final Value<double?> rating;
   final Value<String?> imagePath;
@@ -2424,6 +2591,7 @@ class TastingNoteRecordsCompanion extends UpdateCompanion<TastingNoteRecord> {
     this.id = const Value.absent(),
     this.wineId = const Value.absent(),
     this.bottleId = const Value.absent(),
+    this.externalTasting = const Value.absent(),
     this.tastedAt = const Value.absent(),
     this.rating = const Value.absent(),
     this.imagePath = const Value.absent(),
@@ -2444,6 +2612,7 @@ class TastingNoteRecordsCompanion extends UpdateCompanion<TastingNoteRecord> {
     required String id,
     required String wineId,
     this.bottleId = const Value.absent(),
+    this.externalTasting = const Value.absent(),
     this.tastedAt = const Value.absent(),
     this.rating = const Value.absent(),
     this.imagePath = const Value.absent(),
@@ -2466,6 +2635,7 @@ class TastingNoteRecordsCompanion extends UpdateCompanion<TastingNoteRecord> {
     Expression<String>? id,
     Expression<String>? wineId,
     Expression<String>? bottleId,
+    Expression<bool>? externalTasting,
     Expression<DateTime>? tastedAt,
     Expression<double>? rating,
     Expression<String>? imagePath,
@@ -2486,6 +2656,7 @@ class TastingNoteRecordsCompanion extends UpdateCompanion<TastingNoteRecord> {
       if (id != null) 'id': id,
       if (wineId != null) 'wine_id': wineId,
       if (bottleId != null) 'bottle_id': bottleId,
+      if (externalTasting != null) 'external_tasting': externalTasting,
       if (tastedAt != null) 'tasted_at': tastedAt,
       if (rating != null) 'rating': rating,
       if (imagePath != null) 'image_path': imagePath,
@@ -2508,6 +2679,7 @@ class TastingNoteRecordsCompanion extends UpdateCompanion<TastingNoteRecord> {
       Value<String>? id,
       Value<String>? wineId,
       Value<String?>? bottleId,
+      Value<bool?>? externalTasting,
       Value<DateTime?>? tastedAt,
       Value<double?>? rating,
       Value<String?>? imagePath,
@@ -2527,6 +2699,7 @@ class TastingNoteRecordsCompanion extends UpdateCompanion<TastingNoteRecord> {
       id: id ?? this.id,
       wineId: wineId ?? this.wineId,
       bottleId: bottleId ?? this.bottleId,
+      externalTasting: externalTasting ?? this.externalTasting,
       tastedAt: tastedAt ?? this.tastedAt,
       rating: rating ?? this.rating,
       imagePath: imagePath ?? this.imagePath,
@@ -2560,6 +2733,9 @@ class TastingNoteRecordsCompanion extends UpdateCompanion<TastingNoteRecord> {
     }
     if (bottleId.present) {
       map['bottle_id'] = Variable<String>(bottleId.value);
+    }
+    if (externalTasting.present) {
+      map['external_tasting'] = Variable<bool>(externalTasting.value);
     }
     if (tastedAt.present) {
       map['tasted_at'] = Variable<DateTime>(tastedAt.value);
@@ -2611,6 +2787,7 @@ class TastingNoteRecordsCompanion extends UpdateCompanion<TastingNoteRecord> {
           ..write('id: $id, ')
           ..write('wineId: $wineId, ')
           ..write('bottleId: $bottleId, ')
+          ..write('externalTasting: $externalTasting, ')
           ..write('tastedAt: $tastedAt, ')
           ..write('rating: $rating, ')
           ..write('imagePath: $imagePath, ')
@@ -3464,6 +3641,8 @@ typedef $$WineRecordsTableCreateCompanionBuilder = WineRecordsCompanion
   Value<String> grapeVarietiesJson,
   Value<String?> imagePath,
   Value<bool> isWishlisted,
+  Value<Uint8List?> portrait,
+  Value<String?> portraitSource,
   Value<bool> isArchived,
   Value<int> rowid,
 });
@@ -3482,6 +3661,8 @@ typedef $$WineRecordsTableUpdateCompanionBuilder = WineRecordsCompanion
   Value<String> grapeVarietiesJson,
   Value<String?> imagePath,
   Value<bool> isWishlisted,
+  Value<Uint8List?> portrait,
+  Value<String?> portraitSource,
   Value<bool> isArchived,
   Value<int> rowid,
 });
@@ -3607,6 +3788,13 @@ class $$WineRecordsTableFilterComposer
 
   ColumnFilters<bool> get isWishlisted => $composableBuilder(
       column: $table.isWishlisted, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<Uint8List> get portrait => $composableBuilder(
+      column: $table.portrait, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get portraitSource => $composableBuilder(
+      column: $table.portraitSource,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get isArchived => $composableBuilder(
       column: $table.isArchived, builder: (column) => ColumnFilters(column));
@@ -3748,6 +3936,13 @@ class $$WineRecordsTableOrderingComposer
       column: $table.isWishlisted,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<Uint8List> get portrait => $composableBuilder(
+      column: $table.portrait, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get portraitSource => $composableBuilder(
+      column: $table.portraitSource,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get isArchived => $composableBuilder(
       column: $table.isArchived, builder: (column) => ColumnOrderings(column));
 }
@@ -3799,6 +3994,12 @@ class $$WineRecordsTableAnnotationComposer
 
   GeneratedColumn<bool> get isWishlisted => $composableBuilder(
       column: $table.isWishlisted, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get portrait =>
+      $composableBuilder(column: $table.portrait, builder: (column) => column);
+
+  GeneratedColumn<String> get portraitSource => $composableBuilder(
+      column: $table.portraitSource, builder: (column) => column);
 
   GeneratedColumn<bool> get isArchived => $composableBuilder(
       column: $table.isArchived, builder: (column) => column);
@@ -3931,6 +4132,8 @@ class $$WineRecordsTableTableManager extends RootTableManager<
             Value<String> grapeVarietiesJson = const Value.absent(),
             Value<String?> imagePath = const Value.absent(),
             Value<bool> isWishlisted = const Value.absent(),
+            Value<Uint8List?> portrait = const Value.absent(),
+            Value<String?> portraitSource = const Value.absent(),
             Value<bool> isArchived = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -3948,6 +4151,8 @@ class $$WineRecordsTableTableManager extends RootTableManager<
             grapeVarietiesJson: grapeVarietiesJson,
             imagePath: imagePath,
             isWishlisted: isWishlisted,
+            portrait: portrait,
+            portraitSource: portraitSource,
             isArchived: isArchived,
             rowid: rowid,
           ),
@@ -3965,6 +4170,8 @@ class $$WineRecordsTableTableManager extends RootTableManager<
             Value<String> grapeVarietiesJson = const Value.absent(),
             Value<String?> imagePath = const Value.absent(),
             Value<bool> isWishlisted = const Value.absent(),
+            Value<Uint8List?> portrait = const Value.absent(),
+            Value<String?> portraitSource = const Value.absent(),
             Value<bool> isArchived = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -3982,6 +4189,8 @@ class $$WineRecordsTableTableManager extends RootTableManager<
             grapeVarietiesJson: grapeVarietiesJson,
             imagePath: imagePath,
             isWishlisted: isWishlisted,
+            portrait: portrait,
+            portraitSource: portraitSource,
             isArchived: isArchived,
             rowid: rowid,
           ),
@@ -4524,6 +4733,7 @@ typedef $$BottleRecordsTableCreateCompanionBuilder = BottleRecordsCompanion
   Value<String> status,
   Value<DateTime?> statusChangedAt,
   Value<String?> imagePath,
+  Value<int?> cellarSlot,
   Value<String?> storageLocation,
   Value<int> rowid,
 });
@@ -4540,6 +4750,7 @@ typedef $$BottleRecordsTableUpdateCompanionBuilder = BottleRecordsCompanion
   Value<String> status,
   Value<DateTime?> statusChangedAt,
   Value<String?> imagePath,
+  Value<int?> cellarSlot,
   Value<String?> storageLocation,
   Value<int> rowid,
 });
@@ -4635,6 +4846,9 @@ class $$BottleRecordsTableFilterComposer
 
   ColumnFilters<String> get imagePath => $composableBuilder(
       column: $table.imagePath, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get cellarSlot => $composableBuilder(
+      column: $table.cellarSlot, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get storageLocation => $composableBuilder(
       column: $table.storageLocation,
@@ -4740,6 +4954,9 @@ class $$BottleRecordsTableOrderingComposer
   ColumnOrderings<String> get imagePath => $composableBuilder(
       column: $table.imagePath, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get cellarSlot => $composableBuilder(
+      column: $table.cellarSlot, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get storageLocation => $composableBuilder(
       column: $table.storageLocation,
       builder: (column) => ColumnOrderings(column));
@@ -4820,6 +5037,9 @@ class $$BottleRecordsTableAnnotationComposer
 
   GeneratedColumn<String> get imagePath =>
       $composableBuilder(column: $table.imagePath, builder: (column) => column);
+
+  GeneratedColumn<int> get cellarSlot => $composableBuilder(
+      column: $table.cellarSlot, builder: (column) => column);
 
   GeneratedColumn<String> get storageLocation => $composableBuilder(
       column: $table.storageLocation, builder: (column) => column);
@@ -4922,6 +5142,7 @@ class $$BottleRecordsTableTableManager extends RootTableManager<
             Value<String> status = const Value.absent(),
             Value<DateTime?> statusChangedAt = const Value.absent(),
             Value<String?> imagePath = const Value.absent(),
+            Value<int?> cellarSlot = const Value.absent(),
             Value<String?> storageLocation = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -4937,6 +5158,7 @@ class $$BottleRecordsTableTableManager extends RootTableManager<
             status: status,
             statusChangedAt: statusChangedAt,
             imagePath: imagePath,
+            cellarSlot: cellarSlot,
             storageLocation: storageLocation,
             rowid: rowid,
           ),
@@ -4952,6 +5174,7 @@ class $$BottleRecordsTableTableManager extends RootTableManager<
             Value<String> status = const Value.absent(),
             Value<DateTime?> statusChangedAt = const Value.absent(),
             Value<String?> imagePath = const Value.absent(),
+            Value<int?> cellarSlot = const Value.absent(),
             Value<String?> storageLocation = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -4967,6 +5190,7 @@ class $$BottleRecordsTableTableManager extends RootTableManager<
             status: status,
             statusChangedAt: statusChangedAt,
             imagePath: imagePath,
+            cellarSlot: cellarSlot,
             storageLocation: storageLocation,
             rowid: rowid,
           ),
@@ -5063,6 +5287,7 @@ typedef $$TastingNoteRecordsTableCreateCompanionBuilder
   required String id,
   required String wineId,
   Value<String?> bottleId,
+  Value<bool?> externalTasting,
   Value<DateTime?> tastedAt,
   Value<double?> rating,
   Value<String?> imagePath,
@@ -5084,6 +5309,7 @@ typedef $$TastingNoteRecordsTableUpdateCompanionBuilder
   Value<String> id,
   Value<String> wineId,
   Value<String?> bottleId,
+  Value<bool?> externalTasting,
   Value<DateTime?> tastedAt,
   Value<double?> rating,
   Value<String?> imagePath,
@@ -5152,6 +5378,10 @@ class $$TastingNoteRecordsTableFilterComposer
 
   ColumnFilters<String> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get externalTasting => $composableBuilder(
+      column: $table.externalTasting,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get tastedAt => $composableBuilder(
       column: $table.tastedAt, builder: (column) => ColumnFilters(column));
@@ -5248,6 +5478,10 @@ class $$TastingNoteRecordsTableOrderingComposer
   ColumnOrderings<String> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get externalTasting => $composableBuilder(
+      column: $table.externalTasting,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get tastedAt => $composableBuilder(
       column: $table.tastedAt, builder: (column) => ColumnOrderings(column));
 
@@ -5342,6 +5576,9 @@ class $$TastingNoteRecordsTableAnnotationComposer
 
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get externalTasting => $composableBuilder(
+      column: $table.externalTasting, builder: (column) => column);
 
   GeneratedColumn<DateTime> get tastedAt =>
       $composableBuilder(column: $table.tastedAt, builder: (column) => column);
@@ -5450,6 +5687,7 @@ class $$TastingNoteRecordsTableTableManager extends RootTableManager<
             Value<String> id = const Value.absent(),
             Value<String> wineId = const Value.absent(),
             Value<String?> bottleId = const Value.absent(),
+            Value<bool?> externalTasting = const Value.absent(),
             Value<DateTime?> tastedAt = const Value.absent(),
             Value<double?> rating = const Value.absent(),
             Value<String?> imagePath = const Value.absent(),
@@ -5470,6 +5708,7 @@ class $$TastingNoteRecordsTableTableManager extends RootTableManager<
             id: id,
             wineId: wineId,
             bottleId: bottleId,
+            externalTasting: externalTasting,
             tastedAt: tastedAt,
             rating: rating,
             imagePath: imagePath,
@@ -5490,6 +5729,7 @@ class $$TastingNoteRecordsTableTableManager extends RootTableManager<
             required String id,
             required String wineId,
             Value<String?> bottleId = const Value.absent(),
+            Value<bool?> externalTasting = const Value.absent(),
             Value<DateTime?> tastedAt = const Value.absent(),
             Value<double?> rating = const Value.absent(),
             Value<String?> imagePath = const Value.absent(),
@@ -5510,6 +5750,7 @@ class $$TastingNoteRecordsTableTableManager extends RootTableManager<
             id: id,
             wineId: wineId,
             bottleId: bottleId,
+            externalTasting: externalTasting,
             tastedAt: tastedAt,
             rating: rating,
             imagePath: imagePath,

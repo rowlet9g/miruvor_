@@ -20,7 +20,7 @@ void main() {
     final store = await pumpApp(tester);
     await store.createWine(name: 'A label to find');
     await tester.pumpAndSettle();
-    await openCellar(tester);
+    await openStockList(tester);
     await tap(tester, find.widgetWithText(FilledButton, '보유 와인 추가'));
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pumpAndSettle();
@@ -63,7 +63,7 @@ void main() {
       await store.addBottle(wineId: id, status: status);
     }
     await tester.pumpAndSettle();
-    await openCellar(tester);
+    await openStockList(tester);
     expect(find.text('보유 중 4병 · 2종'), findsOneWidget);
     expect(find.text('보유 병 구매 원가 KRW 100,000'), findsOneWidget);
     expect(find.text('가격 미상 1병 제외'), findsOneWidget);
@@ -96,7 +96,7 @@ void main() {
         acquisitionKind: AcquisitionKind.gift,
         storageLocation: 'Upper rack');
     await tester.pumpAndSettle();
-    await openCellar(tester);
+    await openStockList(tester);
     await enter(tester, '와인·생산자·보관 위치 검색', 'Upper');
     expect(find.text('표시 중 3병 · 1종'), findsOneWidget);
     expect(find.text('보유 병 구매 원가 KRW 60,000'), findsOneWidget);
@@ -128,7 +128,7 @@ void main() {
         name: 'Preserved stock', purchasePrice: 25000);
     final purchase = (await store.entryForWine(wineId))!.purchases.single;
     await tester.pumpAndSettle();
-    await openCellar(tester);
+    await openStockList(tester);
     await tap(tester, find.text('구매한 병만 보기'));
     await store.deletePurchase(purchase.id);
     await tester.pumpAndSettle();
@@ -149,7 +149,7 @@ void main() {
     final noteId = await store.addTastingNote(
         wineId: wineId, bottleId: bottle.id, memo: 'First taste');
     await tester.pumpAndSettle();
-    await openCellar(tester);
+    await openStockList(tester);
     await tap(tester, find.textContaining('Last bottle'));
     await tap(tester, find.byTooltip('보유 병 관리'));
     await tap(tester, find.text('마셨음'));
@@ -178,7 +178,7 @@ void main() {
     final wineId = await store.addWinePurchase(
         name: 'Move me', purchasePrice: 20000, storageLocation: 'Old shelf');
     await tester.pumpAndSettle();
-    await openCellar(tester);
+    await openStockList(tester);
     await tap(tester, find.textContaining('Move me'));
     await tap(tester, find.byTooltip('보유 병 관리'));
     await tap(tester, find.text('보관 위치·병 정보 수정'));
@@ -198,7 +198,7 @@ void main() {
     final wineId = await store.addWinePurchase(
         name: 'Existing label', purchasePrice: 30000);
     await tester.pumpAndSettle();
-    await openCellar(tester);
+    await openStockList(tester);
     await tap(tester, find.widgetWithText(FilledButton, '보유 와인 추가'));
     await enter(tester, '기존 와인 검색', 'Existing');
     await tap(tester, find.textContaining('Existing label'));
@@ -218,7 +218,7 @@ void main() {
   testWidgets('Cellar creates a new wine then opens its purchase form',
       (tester) async {
     final store = await pumpApp(tester);
-    await openCellar(tester);
+    await openStockList(tester);
     await tap(tester, find.widgetWithText(FilledButton, '보유 와인 추가'));
     await tap(tester, find.text('새 와인 등록 후 추가'));
     await enter(tester, '이름', 'New home wine');
@@ -241,8 +241,8 @@ void main() {
     final store = await pumpApp(tester);
     final wineId = await store.createWine(name: 'Gift label');
     await tester.pumpAndSettle();
-    await openCellar(tester);
-    await tap(tester, find.byTooltip('보유 와인 추가'));
+    await openStockList(tester);
+    await tap(tester, find.widgetWithText(FilledButton, '보유 와인 추가'));
     await tap(tester, find.text('선물받은 병 추가'));
     await tap(tester, find.textContaining('Gift label'));
     expect(find.text('구매 없이 병 추가'), findsOneWidget);

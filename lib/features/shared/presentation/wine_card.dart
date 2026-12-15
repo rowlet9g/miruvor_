@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:miruvor/app/pixels.dart';
 import 'package:miruvor/core/models/bottle.dart';
 import 'package:miruvor/core/models/wine.dart';
 import 'package:miruvor/core/utils/formatters.dart';
@@ -41,8 +42,11 @@ class WineCard extends StatelessWidget {
                 child: SizedBox(
                   width: 48,
                   height: 64,
-                  child: _BottleImage(
-                      imagePath: wine.imagePath ?? bottle?.imagePath),
+                  child: wine.portrait != null ||
+                          (wine.imagePath ?? bottle?.imagePath) == null
+                      ? Center(child: PixelBottle(wine: wine, height: 62))
+                      : _BottleImage(
+                          imagePath: wine.imagePath ?? bottle?.imagePath),
                 ),
               ),
               const SizedBox(width: 14),
