@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:miruvor/app/pixels.dart';
 import 'package:miruvor/app/theme.dart';
-import 'package:miruvor/features/price_check/presentation/product_sheet.dart';
 import 'package:miruvor/core/models/wine.dart';
 import 'package:miruvor/core/models/wine_filter.dart';
 import 'package:miruvor/core/store/miruvor_scope.dart';
@@ -28,8 +27,7 @@ class ScanButtons extends StatelessWidget {
       ]);
 }
 
-Future<Wine?> registerWine(BuildContext context,
-    [ImageSource? source, bool offerProduct = true]) async {
+Future<Wine?> registerWine(BuildContext context, [ImageSource? source]) async {
   final store = MiruvorScope.of(context);
   String? path;
   if (source != null) {
@@ -47,21 +45,13 @@ Future<Wine?> registerWine(BuildContext context,
     }
   }
   String? id;
-  bool product = false;
   await Navigator.push<bool>(
       context,
       MaterialPageRoute(
           builder: (_) => AddWinePage(
-              initialPhoto: path,
-              onProduct: offerProduct ? () => product = true : null,
-              onCreated: (value) => id = value)));
+              initialPhoto: path, onCreated: (value) => id = value)));
   if (id == null) return null;
-  final wine = await store.findWine(id!);
-  if (wine != null && product && context.mounted) {
-    await checkProduct(context, wine);
-    return store.findWine(id!);
-  }
-  return wine;
+  return store.findWine(id!);
 }
 
 enum WineUse { intake, external, price }
@@ -74,8 +64,7 @@ Future<Wine?> chooseWine(BuildContext context, WineUse use) async {
       builder: (_) => _Picker(use));
   if (!context.mounted || result == null) return null;
   if (result is Wine) return result;
-  return registerWine(
-      context, result is ImageSource ? result : null, use != WineUse.price);
+  return registerWine(context, result is ImageSource ? result : null);
 }
 
 class _Picker extends StatefulWidget {

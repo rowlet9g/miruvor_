@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:miruvor/app/theme.dart';
+import 'package:miruvor/core/media/bottle_portrait.dart';
 import 'package:miruvor/core/models/wine.dart';
 import 'package:miruvor/core/models/wine_type.dart';
 
@@ -100,7 +101,8 @@ class PixelBottle extends StatelessWidget {
     'rrrrrrrr/cccccccc/ccrrrrcc/cccrrccc/cccccccc/crrrrrrc/rrrrrrrr',
     'rrrrrrrr/cccccccc/cccrrccc/ccrrrrcc/cccccccc/ccrrrrcc/rrrrrrrr'
   ];
-  static _Sprite _template(int id, Uint8List? data) {
+  static _Sprite _template(
+      int id, Uint8List? data, int variant, List<int>? label) {
     final shades = palettes[id].split(' ');
     final colors = <String, Color>{
       for (int i = 0; i < shades.length; i++)
@@ -109,9 +111,30 @@ class PixelBottle extends StatelessWidget {
       'k': const Color(0xff30262b),
       'w': const Color(0xfffff5de)
     };
+    // Keep the scanner emblem fixed. Unpictured wines vary independently
+    // in capsule, shoulder, label pattern and ink, even within one style.
+    final custom = variant != 0;
     final bubbly = id == 3 || id == 7,
-        slope = id == 2 || bubbly,
-        metal = id == 0;
+        slope = id == 2 || bubbly || (variant & 8) != 0,
+        metal = id == 0 && (variant & 16) == 0;
+    if (custom) {
+      const foils = [
+        0xffc29a52,
+        0xff842d48,
+        0xff355748,
+        0xffb9afa5,
+        0xff3b3540,
+        0xffc05739,
+        0xff61638c
+      ];
+      final foil = Color(foils[(variant >> 5) % foils.length]);
+      colors['a'] = foil;
+      colors['b'] = Color.lerp(foil, colors['k'], .38)!;
+      final darkPaper = id == 3 || id == 5;
+      colors['r'] = darkPaper
+          ? Color.lerp(foil, colors['w'], .6)!
+          : Color.lerp(foil, colors['k'], .22)!;
+    }
     final rows = [
       '...kkkk...',
       '...kabk...',
@@ -137,11 +160,28 @@ class PixelBottle extends StatelessWidget {
     while (rows.length < (bubbly ? 18 : (id == 0 ? 15 : 16))) {
       rows.add('khgggggsdk');
     }
-    rows.addAll([
-      'kuccccccuk',
-      ...motifs[id].split('/').map((v) => 'k${v}k'),
-      'kuuuuuuuuk'
-    ]);
+    if (label != null && label.length == 72) {
+      for (int y = 0; y < 9; y++) {
+        final cells = StringBuffer('k');
+        for (int x = 0; x < 8; x++) {
+          final index = y * 8 + x;
+          final key = String.fromCharCode(0x100 + index);
+          final shade = Color(label[index]);
+          colors[key] =
+              x == 0 || x == 7 ? Color.lerp(shade, colors['k'], .22)! : shade;
+          cells.write(key);
+        }
+        rows.add('${cells}k');
+      }
+    } else {
+      rows.addAll([
+        'kuccccccuk',
+        ...motifs[custom ? (variant >> 10) % motifs.length : id]
+            .split('/')
+            .map((v) => 'k${v}k'),
+        'kuuuuuuuuk'
+      ]);
+    }
     while (rows.length < 28) {
       rows.add('khgggggsdk');
     }
@@ -151,7 +191,13 @@ class PixelBottle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final variant = wine?.displayName.runes.fold<int>(0, (v, i) => v + i) ?? 0;
+    final identity = [wine?.producer, wine?.name]
+        .whereType<String>()
+        .join('|')
+        .toLowerCase();
+    final variant = identity.isEmpty
+        ? 0
+        : identity.runes.fold<int>(5381, (v, i) => (v * 33 ^ i) & 0x7fffffff);
     final id = switch (wine?.type) {
       WineType.red => [1, 5, 6][variant % 3],
       WineType.white => variant.isEven ? 0 : 4,
@@ -161,10 +207,19 @@ class PixelBottle extends StatelessWidget {
       WineType.dessert => 4,
       _ => wine == null ? 0 : 6
     };
+    final portrait = pixels ?? wine?.portrait;
+    final path = wine?.imagePath;
+    Widget paint(BottlePhoto? photo) => CustomPaint(
+        painter: _template(id, portrait ?? photo?.full, variant, photo?.label));
     return SizedBox(
         width: height * 10 / 31,
         height: height,
-        child: CustomPaint(painter: _template(id, pixels ?? wine?.portrait)));
+        child: portrait != null || path == null || path.isEmpty
+            ? paint(null)
+            : FutureBuilder<BottlePhoto?>(
+                key: ValueKey(path),
+                future: BottlePhoto.load(path),
+                builder: (_, snapshot) => paint(snapshot.data)));
   }
 }
 

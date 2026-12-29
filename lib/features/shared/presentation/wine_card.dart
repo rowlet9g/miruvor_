@@ -43,10 +43,10 @@ class WineCard extends StatelessWidget {
                   width: 48,
                   height: 64,
                   child: wine.portrait != null ||
-                          (wine.imagePath ?? bottle?.imagePath) == null
+                          wine.imagePath != null ||
+                          bottle?.imagePath == null
                       ? Center(child: PixelBottle(wine: wine, height: 62))
-                      : _BottleImage(
-                          imagePath: wine.imagePath ?? bottle?.imagePath),
+                      : _BottleImage(imagePath: bottle?.imagePath),
                 ),
               ),
               const SizedBox(width: 14),

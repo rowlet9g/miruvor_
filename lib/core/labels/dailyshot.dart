@@ -3,7 +3,16 @@ import 'dart:typed_data';
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
 
-/// Only public product URLs are accepted. Discard tracking parameters, local
+/// Accept numeric input only at the user input boundary. A search citation
+/// or a page's structured data must still contain the full HTTPS URL.
+Uri? dailyshotInput(String input) {
+  final value = input.trim();
+  return RegExp(r'^[1-9][0-9]{0,11}$').hasMatch(value)
+      ? Uri.https('dailyshot.co', '/m/item/$value')
+      : dailyshotUrl(value);
+}
+
+/// Public product URLs only. Discard tracking parameters, local
 /// pickup selections and fragments so comparisons refer to the same listing.
 Uri? dailyshotUrl(String value) {
   final uri = Uri.tryParse(value.trim());
@@ -112,10 +121,60 @@ class Listing {
   }
 }
 
+/// Dailyshot's public search treats e.g. BARÓN and BARON differently.
+String shopQuery(String name) {
+  const groups = {
+    'a': 'àáâãäå',
+    'c': 'çč',
+    'e': 'èéêëě',
+    'i': 'ìíîï',
+    'n': 'ñ',
+    'o': 'òóôõöø',
+    'u': 'ùúûü',
+    'y': 'ýÿ',
+    's': 'š',
+    'z': 'ž',
+    'ae': 'æ',
+    'oe': 'œ',
+    'ss': 'ß'
+  };
+  var query =
+      name.trim().toLowerCase().replaceAll(RegExp(r'[\u0300-\u036f]'), '');
+  for (final group in groups.entries) {
+    query = query.replaceAll(RegExp('[${group.value}]'), group.key);
+  }
+  return query.replaceAll(RegExp(r'\s+'), ' ');
+}
+
+typedef ProductCandidate = ({String name, Uri url});
+
+List<ProductCandidate> productCandidates(String page) {
+  final matches = <Uri, ProductCandidate>{};
+  for (final link in html.parse(page).querySelectorAll('a[href]')) {
+    final href = link.attributes['href']!;
+    final url = dailyshotUrl(
+        href.startsWith('/m/item/') ? 'https://dailyshot.co$href' : href);
+    final name = link.querySelector('img[alt]')?.attributes['alt']?.trim();
+    if (url == null || name == null || name.isEmpty || name.length > 180) {
+      continue;
+    }
+    matches[url] = (name: name, url: url);
+    if (matches.length == 10) break;
+  }
+  return matches.values.toList();
+}
+
 class Dailyshot {
   Dailyshot({http.Client Function()? createClient})
       : _createClient = createClient ?? http.Client.new;
   final http.Client Function() _createClient;
+
+  Future<List<ProductCandidate>> search(String name) async {
+    final query = shopQuery(name);
+    if (query.isEmpty || query.length > 180) throw const FormatException();
+    final url = Uri.https('dailyshot.co', '/m/search/result', {'q': query});
+    return productCandidates(utf8.decode(await _read(url, false)));
+  }
 
   Future<Listing> load(Uri uri) async {
     final url = dailyshotUrl(uri.toString());

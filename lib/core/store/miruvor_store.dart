@@ -12,6 +12,14 @@ import 'package:miruvor/core/models/wine_filter.dart';
 import 'package:miruvor/core/models/wine_type.dart';
 import 'package:uuid/uuid.dart';
 
+typedef WineProduct = ({
+  String name,
+  String source,
+  Uint8List? pixels,
+  int? price,
+  int? volumeMl,
+});
+
 class MiruvorStore extends ChangeNotifier {
   MiruvorStore({required AppDatabase database, ImageStore? imageStore})
       : _database = database,
@@ -84,6 +92,7 @@ class MiruvorStore extends ChangeNotifier {
     List<String> grapeVarieties = const [],
     String? imagePath,
     bool isWishlisted = false,
+    WineProduct? product,
   }) =>
       _write(() async {
         final id = _uuid.v4();
@@ -99,6 +108,7 @@ class MiruvorStore extends ChangeNotifier {
             grapeVarieties: grapeVarieties,
             imagePath: imagePath,
             isWishlisted: isWishlisted));
+        if (product != null) await _linkProduct(id, product);
         return id;
       });
 
@@ -137,36 +147,33 @@ class MiruvorStore extends ChangeNotifier {
   Future<void> moveBottle(String id, int slot) =>
       _write(() => _database.moveBottle(id, slot));
 
-  Future<void> saveProduct(
-          {required String wineId,
-          required String source,
-          Uint8List? pixels,
-          int? price,
-          int? volumeMl,
-          String? note}) =>
-      _write(() async {
-        if (pixels != null && pixels.length != 10 * 31 * 4) {
-          throw ArgumentError('잘못된 도트 이미지');
-        }
-        final wine = await findWine(wineId);
-        if (wine == null) throw StateError('와인 기록이 없습니다.');
-        await _database.setPortrait(
-            wineId,
-            pixels ?? (wine.portraitSource == source ? wine.portrait : null),
-            source);
-        if (price != null) {
-          await _database.insertPriceObservation(PriceObservation(
-              id: _uuid.v4(),
-              wineId: wineId,
-              price: price,
-              sourceName: '데일리샷',
-              url: source,
-              volumeMl: volumeMl,
-              observedAt: DateTime.now(),
-              note: note,
-              isInStock: true));
-        }
-      });
+  Future<void> saveProduct(String wineId, WineProduct product) =>
+      _write(() => _linkProduct(wineId, product));
+
+  Future<void> _linkProduct(String wineId, WineProduct product) async {
+    final (:source, :pixels, :price, :volumeMl, :name) = product;
+    if (pixels != null && pixels.length != 10 * 31 * 4) {
+      throw ArgumentError('잘못된 도트 이미지');
+    }
+    final wine = await findWine(wineId);
+    if (wine == null) throw StateError('와인 기록이 없습니다.');
+    await _database.setPortrait(
+        wineId,
+        pixels ?? (wine.portraitSource == source ? wine.portrait : null),
+        source);
+    if (price != null) {
+      await _database.insertPriceObservation(PriceObservation(
+          id: _uuid.v4(),
+          wineId: wineId,
+          price: price,
+          sourceName: '데일리샷',
+          url: source,
+          volumeMl: volumeMl,
+          observedAt: DateTime.now(),
+          note: '상품 최저가 · $name · 매장별 조건 확인',
+          isInStock: true));
+    }
+  }
 
   Future<void> clearProduct(String wineId) =>
       _write(() => _database.setPortrait(wineId, null, null));

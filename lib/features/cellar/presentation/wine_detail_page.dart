@@ -347,10 +347,11 @@ class _HeroBottle extends StatelessWidget {
                 width: 72,
                 height: 104,
                 child: wine.portrait != null ||
-                        (wine.imagePath ?? bottle?.imagePath) == null
+                        wine.imagePath != null ||
+                        bottle?.imagePath == null
                     ? Center(child: PixelBottle(wine: wine, height: 93))
                     : Image.file(
-                        File((wine.imagePath ?? bottle?.imagePath)!),
+                        File(bottle!.imagePath!),
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) {
                           return _FallbackBottleIcon();

@@ -5,11 +5,43 @@ import 'dart:ui' as ui;
 /// Reduce a single public, front-on packshot to the same 10×31 grid as the
 /// hand-drawn bottles. Refuse wide lifestyle shots and promotional banners.
 Future<Uint8List?> makePortrait(Uint8List bytes) async {
-  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  final photo = await _decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+  return photo?.full;
+}
+
+/// Managed wine photos have unique paths. Keep only the small, derived
+/// swatches in memory so old records need neither migration nor a network call.
+class BottlePhoto {
+  const BottlePhoto(this.full, this.label);
+  final Uint8List? full;
+  final List<int> label;
+
+  static final _cache = <String, Future<BottlePhoto?>>{};
+  static Future<BottlePhoto?> load(String path) {
+    final cached = _cache.remove(path);
+    if (_cache.length >= 96) _cache.remove(_cache.keys.first);
+    return _cache[path] = cached ?? _read(path);
+  }
+
+  static Future<BottlePhoto?> _read(String path) async {
+    try {
+      return await _decode(await ui.ImmutableBuffer.fromFilePath(path),
+          local: true);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+Future<BottlePhoto?> _decode(ui.ImmutableBuffer buffer,
+    {bool local = false}) async {
   try {
     final descriptor = await ui.ImageDescriptor.encoded(buffer);
     try {
-      if (descriptor.width * descriptor.height > 12000000) return null;
+      if (descriptor.width * descriptor.height >
+          (local ? 48000000 : 12000000)) {
+        return null;
+      }
       final scale =
           math.min(1, 360 / math.max(descriptor.width, descriptor.height));
       final codec = await descriptor.instantiateCodec(
@@ -21,8 +53,12 @@ Future<Uint8List?> makePortrait(Uint8List bytes) async {
           final data = await frame.image
               .toByteData(format: ui.ImageByteFormat.rawStraightRgba);
           if (data == null) return null;
-          return pixelate(Uint8List.sublistView(data), frame.image.width,
-              frame.image.height);
+          final src = Uint8List.sublistView(data);
+          final w = frame.image.width, h = frame.image.height;
+          final full = pixelate(src, w, h);
+          if (full != null) return BottlePhoto(full, const []);
+          if (!local || w < 16 || h < 16) return null;
+          return BottlePhoto(null, labelSwatches(src, w, h));
         } finally {
           frame.image.dispose();
         }
@@ -35,6 +71,38 @@ Future<Uint8List?> makePortrait(Uint8List bytes) async {
   } finally {
     buffer.dispose();
   }
+}
+
+/// Close-ups often omit the neck or base. Sample the centre of the label
+/// instead of squeezing the entire scene into a bottle. Preserve coloured
+/// ink and dark type inside each cell even when the paper is very bright.
+List<int> labelSwatches(Uint8List rgba, int w, int h) {
+  final side = (math.min(w, h) * .66).round();
+  final left = (w - side) ~/ 2, top = (h - side) ~/ 2;
+  return List.generate(8 * 9, (cell) {
+    final row = cell ~/ 8, col = cell % 8;
+    int count = 0, r = 0, g = 0, b = 0;
+    for (int y = top + row * side ~/ 9; y < top + (row + 1) * side ~/ 9; y++) {
+      for (int x = left + col * side ~/ 8;
+          x < left + (col + 1) * side ~/ 8;
+          x++) {
+        final i = (w * y + x) * 4;
+        if (rgba[i + 3] < 128) continue;
+        final red = rgba[i], green = rgba[i + 1], blue = rgba[i + 2];
+        final low = math.min(red, math.min(green, blue));
+        final high = math.max(red, math.max(green, blue));
+        final weight = 1 + (high - low) ~/ 36 + (high < 108 ? 2 : 0);
+        r += red * weight;
+        g += green * weight;
+        b += blue * weight;
+        count += weight;
+      }
+    }
+    if (count == 0) return 0xfff4eace;
+    int tone(int sum) =>
+        (((sum / count - 128) * 1.17 + 128) / 32).round().clamp(1, 8) * 31;
+    return 0xff000000 | (tone(r) << 16) | (tone(g) << 8) | tone(b);
+  });
 }
 
 Uint8List? pixelate(Uint8List src, int w, int h) {

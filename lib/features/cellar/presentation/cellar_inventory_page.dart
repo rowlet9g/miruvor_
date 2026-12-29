@@ -2,6 +2,7 @@ import 'package:miruvor/core/models/wine.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:miruvor/app/pixels.dart';
 import 'package:miruvor/core/database/app_database.dart';
 import 'package:miruvor/core/models/bottle.dart';
 import 'package:miruvor/core/models/wine_filter.dart';
@@ -194,7 +195,7 @@ class _StockWineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final entry = group.entry;
     final wine = entry.wine;
-    final imagePath = wine.imagePath ?? group.bottles.first.imagePath;
+    final imagePath = group.bottles.first.imagePath;
     return Card(
         clipBehavior: Clip.antiAlias,
         child: ExpansionTile(
@@ -202,8 +203,10 @@ class _StockWineCard extends StatelessWidget {
             leading: SizedBox(
                 width: 42,
                 height: 56,
-                child: imagePath == null
-                    ? const Icon(Icons.wine_bar_outlined)
+                child: wine.portrait != null ||
+                        wine.imagePath != null ||
+                        imagePath == null
+                    ? Center(child: PixelBottle(wine: wine, height: 54))
                     : Image.file(File(imagePath),
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) =>

@@ -205,7 +205,7 @@ void main() {
     await start(tester);
     await confirm(tester);
     expect(scanner.calls, 1);
-    await tester.drag(find.byType(ListView), const Offset(0, 500));
+    await tester.drag(pageScroll(), const Offset(0, 500));
     await tester.pump();
     tester
         .widget<PhotoPickerField>(find.byType(PhotoPickerField))

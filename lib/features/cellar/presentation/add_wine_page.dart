@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:miruvor/app/pixels.dart';
+import 'package:miruvor/core/labels/dailyshot.dart';
+import 'package:miruvor/core/store/miruvor_store.dart';
+import 'package:miruvor/features/price_check/presentation/product_sheet.dart';
 import 'package:miruvor/core/labels/label_client.dart';
 import 'package:miruvor/core/labels/label_draft.dart';
 import 'package:miruvor/core/labels/wine_lookup.dart';
@@ -13,14 +17,14 @@ class AddWinePage extends StatefulWidget {
   const AddWinePage(
       {this.initialWine,
       this.initialPhoto,
-      this.onProduct,
+      this.shop,
       this.onCreated,
       this.labelClient,
       super.key});
   final LabelClient? labelClient;
   final Wine? initialWine;
   final String? initialPhoto;
-  final VoidCallback? onProduct;
+  final Dailyshot? shop;
   final ValueChanged<String>? onCreated;
   @override
   State<AddWinePage> createState() => _AddWinePageState();
@@ -38,7 +42,7 @@ class _AddWinePageState extends State<AddWinePage> {
   VintageKind _vintageKind = VintageKind.unknown;
   String? _photo;
   bool _saving = false;
-  bool _product = false;
+  WineProduct? _product;
   bool _reading = false;
   bool _searching = false;
   int _photoRevision = 0;
@@ -67,6 +71,29 @@ class _AddWinePageState extends State<AddWinePage> {
     }
   }
 
+  Wine get _draft => Wine(
+      id: widget.initialWine?.id ?? '',
+      name: _text(_name),
+      producer: _text(_producer),
+      type: _type,
+      vintage:
+          _vintageKind == VintageKind.year ? int.tryParse(_vintage.text) : null,
+      country: _text(_country),
+      imagePath: _photo,
+      portrait: _product?.pixels ?? widget.initialWine?.portrait);
+
+  Future<void> _chooseProduct() async {
+    FocusScope.of(context).unfocus();
+    final selected = await pickProduct(context, _draft, shop: widget.shop);
+    if (!mounted || selected == null) return;
+    setState(() {
+      if (_text(_name) == null || _text(_name) == _product?.name) {
+        _name.text = selected.name;
+      }
+      _product = selected;
+    });
+  }
+
   @override
   void dispose() {
     for (final c in [_name, _producer, _country, _region, _vintage, _grapes]) {
@@ -81,137 +108,179 @@ class _AddWinePageState extends State<AddWinePage> {
             title: Text(widget.initialWine == null ? '와인 등록' : '와인 정보 수정')),
         body: Form(
             key: _formKey,
-            child: ListView(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              children: [
-                const Text('이름 또는 사진으로 등록하세요. 와인 정보만 저장해도 됩니다.'),
-                const SizedBox(height: 12),
-                PhotoPickerField(
-                    imagePath: _photo,
-                    onImageSelected: (path) {
-                      if (!mounted) return;
-                      setState(() {
-                        _photo = path;
-                        _photoRevision++;
-                        _labelError = null;
-                      });
-                    }),
-                if (_photo != null) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: _reading || _saving ? null : _readLabel,
-                    icon: _reading
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.document_scanner_outlined),
-                    label: Text(_reading
-                        ? (_searching ? '웹에서 정보 확인 중…' : '라벨 읽는 중…')
-                        : 'AI로 라벨 읽기'),
-                  ),
-                ] else
-                  const Text('사진을 선택하면 AI로 라벨을 읽을 수 있습니다.'),
-                const SizedBox(height: 12),
-                TextFormField(
-                    controller: _name,
-                    decoration: const InputDecoration(labelText: '이름'),
-                    validator: (v) =>
-                        (v?.trim().isEmpty ?? true) && _photo == null
-                            ? '이름 또는 사진이 필요합니다.'
-                            : null),
-                const SizedBox(height: 12),
-                TextFormField(
-                    controller: _producer,
-                    decoration: const InputDecoration(labelText: '생산자')),
-                ValueListenableBuilder(
-                  valueListenable: _name,
-                  builder: (context, value, _) => value.text.trim().isEmpty
-                      ? const SizedBox.shrink()
-                      : Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: _reading || _saving
-                                ? null
-                                : () => _readLabel(searchOnly: true),
-                            icon: const Icon(Icons.travel_explore),
-                            label: const Text('국가·지역·품종 빈칸 검색'),
-                          ),
-                        ),
-                ),
-                if (_reading && _searching) const LinearProgressIndicator(),
-                if (_reading && _searching) const Text('웹에서 와인 정보 확인 중…'),
-                if (_labelError != null) ...[
-                  Text(_labelError!,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
-                  TextButton(
-                      onPressed: () => showLabelSettings(context),
-                      child: const Text('API 키 설정')),
-                ],
-                const SizedBox(height: 12),
-                TextFormField(
-                    controller: _country,
-                    decoration: const InputDecoration(labelText: '국가')),
-                const SizedBox(height: 12),
-                TextFormField(
-                    controller: _region,
-                    decoration: const InputDecoration(labelText: '지역')),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<WineType>(
-                    key: ValueKey(_type),
-                    initialValue: _type,
-                    decoration: const InputDecoration(labelText: '종류'),
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('미상')),
-                      ...WineType.values.map((t) =>
-                          DropdownMenuItem(value: t, child: Text(t.label)))
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(widget.initialWine == null
+                        ? '사진, 이름 또는 데일리샷 상품 번호로 등록하세요.'
+                        : '이름이나 사진 중 하나만 있어도 저장할 수 있습니다.'),
+                    const SizedBox(height: 12),
+                    PhotoPickerField(
+                        imagePath: _photo,
+                        onImageSelected: (path) {
+                          if (!mounted) return;
+                          setState(() {
+                            _photo = path;
+                            _product = null;
+                            _photoRevision++;
+                            _labelError = null;
+                          });
+                        }),
+                    if (_photo != null) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _reading || _saving ? null : _readLabel,
+                        icon: _reading
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.document_scanner_outlined),
+                        label: Text(_reading
+                            ? (_searching ? '웹에서 정보 확인 중…' : '라벨 읽는 중…')
+                            : 'AI로 라벨 읽기'),
+                      ),
+                    ] else
+                      const Text('사진을 선택하면 AI로 라벨을 읽을 수 있습니다.'),
+                    const SizedBox(height: 16),
+                    ListenableBuilder(
+                        listenable: Listenable.merge([_name, _producer]),
+                        builder: (ctx, _) => Row(children: [
+                              SizedBox(
+                                  width: 48,
+                                  child: Center(
+                                      child: PixelBottle(
+                                          wine: _draft, height: 82))),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                    Text(_product?.name ??
+                                        (widget.initialWine?.portrait != null
+                                            ? '데일리샷 병 그림'
+                                            : _photo != null
+                                                ? '사진 기반 병 그림'
+                                                : '기본 병 그림')),
+                                    if (widget.initialWine == null)
+                                      TextButton(
+                                          onPressed: _reading || _saving
+                                              ? null
+                                              : _chooseProduct,
+                                          child: Text(_product == null
+                                              ? '데일리샷에서 병 찾기'
+                                              : '상품 변경')),
+                                  ])),
+                              if (_product != null)
+                                IconButton(
+                                    tooltip: '상품 선택 취소',
+                                    icon: const Icon(Icons.close),
+                                    onPressed: _saving
+                                        ? null
+                                        : () => setState(() => _product = null))
+                            ])),
+                    if (_product != null) const Text('저장할 때 선택한 상품과 연결됩니다.'),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                        controller: _name,
+                        onChanged: (_) {
+                          if (_product != null) setState(() => _product = null);
+                        },
+                        decoration: const InputDecoration(labelText: '이름'),
+                        validator: (v) =>
+                            (v?.trim().isEmpty ?? true) && _photo == null
+                                ? '이름 또는 사진이 필요합니다.'
+                                : null),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                        controller: _producer,
+                        decoration: const InputDecoration(labelText: '생산자')),
+                    ValueListenableBuilder(
+                      valueListenable: _name,
+                      builder: (context, value, _) => value.text.trim().isEmpty
+                          ? const SizedBox.shrink()
+                          : Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: _reading || _saving
+                                    ? null
+                                    : () => _readLabel(searchOnly: true),
+                                icon: const Icon(Icons.travel_explore),
+                                label: const Text('국가·지역·품종 빈칸 검색'),
+                              ),
+                            ),
+                    ),
+                    if (_reading && _searching) const LinearProgressIndicator(),
+                    if (_reading && _searching) const Text('웹에서 와인 정보 확인 중…'),
+                    if (_labelError != null) ...[
+                      Text(_labelError!,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
+                      TextButton(
+                          onPressed: () => showLabelSettings(context),
+                          child: const Text('API 키 설정')),
                     ],
-                    onChanged: (v) => setState(() => _type = v)),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<VintageKind>(
-                    key: ValueKey(_vintageKind),
-                    initialValue: _vintageKind,
-                    decoration: const InputDecoration(labelText: '빈티지 구분'),
-                    items: const [
-                      DropdownMenuItem(
-                          value: VintageKind.unknown, child: Text('빈티지 미상')),
-                      DropdownMenuItem(
-                          value: VintageKind.year, child: Text('연도')),
-                      DropdownMenuItem(
-                          value: VintageKind.nonVintage, child: Text('NV')),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                        controller: _country,
+                        decoration: const InputDecoration(labelText: '국가')),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                        controller: _region,
+                        decoration: const InputDecoration(labelText: '지역')),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<WineType>(
+                        key: ValueKey(_type),
+                        initialValue: _type,
+                        decoration: const InputDecoration(labelText: '종류'),
+                        items: [
+                          const DropdownMenuItem(
+                              value: null, child: Text('미상')),
+                          ...WineType.values.map((t) =>
+                              DropdownMenuItem(value: t, child: Text(t.label)))
+                        ],
+                        onChanged: (v) => setState(() => _type = v)),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<VintageKind>(
+                        key: ValueKey(_vintageKind),
+                        initialValue: _vintageKind,
+                        decoration: const InputDecoration(labelText: '빈티지 구분'),
+                        items: const [
+                          DropdownMenuItem(
+                              value: VintageKind.unknown,
+                              child: Text('빈티지 미상')),
+                          DropdownMenuItem(
+                              value: VintageKind.year, child: Text('연도')),
+                          DropdownMenuItem(
+                              value: VintageKind.nonVintage, child: Text('NV')),
+                        ],
+                        onChanged: (v) => setState(() => _vintageKind = v!)),
+                    if (_vintageKind == VintageKind.year) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                          controller: _vintage,
+                          decoration: const InputDecoration(labelText: '빈티지'),
+                          keyboardType: TextInputType.number,
+                          validator: (v) => int.tryParse(v ?? '') == null
+                              ? '연도를 숫자로 입력하세요.'
+                              : null),
                     ],
-                    onChanged: (v) => setState(() => _vintageKind = v!)),
-                if (_vintageKind == VintageKind.year) ...[
-                  const SizedBox(height: 12),
-                  TextFormField(
-                      controller: _vintage,
-                      decoration: const InputDecoration(labelText: '빈티지'),
-                      keyboardType: TextInputType.number,
-                      validator: (v) => int.tryParse(v ?? '') == null
-                          ? '연도를 숫자로 입력하세요.'
-                          : null),
-                ],
-                const SizedBox(height: 12),
-                TextFormField(
-                    controller: _grapes,
-                    decoration: const InputDecoration(labelText: '포도 품종')),
-                if (widget.onProduct != null)
-                  CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: const Text('저장 후 데일리샷 상품 확인'),
-                      subtitle: const Text('정면 병 이미지와 가격을 연결합니다.'),
-                      value: _product,
-                      onChanged: (v) => setState(() => _product = v!)),
-                const SizedBox(height: 20),
-                FilledButton(
-                    onPressed: _saving || _reading ? null : _save,
-                    child: Text(_saving
-                        ? '저장 중'
-                        : widget.initialWine == null
-                            ? '저장'
-                            : '수정 저장')),
-              ],
+                    const SizedBox(height: 12),
+                    TextFormField(
+                        controller: _grapes,
+                        decoration: const InputDecoration(labelText: '포도 품종')),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                        onPressed: _saving || _reading ? null : _save,
+                        child: Text(_saving
+                            ? '저장 중'
+                            : widget.initialWine == null
+                                ? '저장'
+                                : '수정 저장')),
+                  ]),
             )),
       );
 
@@ -329,8 +398,8 @@ class _AddWinePageState extends State<AddWinePage> {
       }
       setState(() {
         if (selected.contains(LabelField.name)) {
+          if (_name.text != draft.name) _product = null;
           _name.text = draft.name!;
-          if (!searchOnly) _product = true;
         }
         if (selected.contains(LabelField.producer)) {
           _producer.text = draft.producer!;
@@ -385,7 +454,7 @@ class _AddWinePageState extends State<AddWinePage> {
                       SimpleDialogOption(
                           onPressed: () => Navigator.pop(ctx, w),
                           child: Text(
-                              '${w.displayName} ${w.displayVintage}\n${w.producer ?? '생산자 미상'} · 기존 기록 사용')),
+                              '${w.displayName} ${w.displayVintage}\n${w.producer ?? '생산자 미상'} · 기존 기록 사용${_product == null ? '' : ' 및 선택 상품 연결'}')),
                     SimpleDialogOption(
                         onPressed: () => Navigator.pop(ctx, const Wine(id: '')),
                         child: const Text('새 와인으로 저장'))
@@ -396,7 +465,8 @@ class _AddWinePageState extends State<AddWinePage> {
             return;
           }
           if (reuse.id.isNotEmpty) {
-            if (_product) widget.onProduct?.call();
+            if (_product != null) await store.saveProduct(reuse.id, _product!);
+            if (!mounted) return;
             widget.onCreated!(reuse.id);
             Navigator.pop(context, true);
             return;
@@ -424,8 +494,8 @@ class _AddWinePageState extends State<AddWinePage> {
             vintageKind: _vintageKind,
             type: _type,
             grapeVarieties: grapes,
-            imagePath: photo);
-        if (_product) widget.onProduct?.call();
+            imagePath: photo,
+            product: _product);
         widget.onCreated?.call(wineId);
       } else {
         await store.saveWine(Wine(

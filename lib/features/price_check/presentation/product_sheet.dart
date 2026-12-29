@@ -7,6 +7,7 @@ import 'package:miruvor/core/labels/label_client.dart';
 import 'package:miruvor/core/media/bottle_portrait.dart';
 import 'package:miruvor/core/models/wine.dart';
 import 'package:miruvor/core/store/miruvor_scope.dart';
+import 'package:miruvor/core/store/miruvor_store.dart';
 import 'package:miruvor/features/cellar/presentation/label_settings.dart';
 import 'package:miruvor/features/shared/presentation/wine_row.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -18,8 +19,18 @@ Future<void> checkProduct(BuildContext context, Wine wine, {Dailyshot? shop}) =>
         isScrollControlled: true,
         builder: (_) => ProductSheet(wine, shop ?? Dailyshot()));
 
+Future<WineProduct?> pickProduct(BuildContext context, Wine draft,
+        {Dailyshot? shop}) =>
+    showModalBottomSheet<WineProduct>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (_) =>
+            ProductSheet(draft, shop ?? Dailyshot(), picking: true));
+
 class ProductSheet extends StatefulWidget {
-  const ProductSheet(this.wine, this.shop, {super.key});
+  const ProductSheet(this.wine, this.shop, {this.picking = false, super.key});
+  final bool picking;
   final Wine wine;
   final Dailyshot shop;
   @override
@@ -31,12 +42,14 @@ class _ProductSheetState extends State<ProductSheet> {
   bool loading = false, savePrice = true, saving = false;
   String? error;
   Listing? result;
+  List<ProductCandidate> candidates = const [];
   Uint8List? pixels;
   @override
   void initState() {
     super.initState();
-    link.text = widget.wine.portraitSource ?? '';
-    if (dailyshotUrl(link.text) != null) {
+    final source = dailyshotUrl(widget.wine.portraitSource ?? '');
+    if (source != null) {
+      link.text = source.pathSegments.last;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _load(false);
       });
@@ -49,8 +62,31 @@ class _ProductSheetState extends State<ProductSheet> {
     super.dispose();
   }
 
+  Future<void> _byName() async {
+    if (loading) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      loading = true;
+      error = null;
+      candidates = const [];
+    });
+    try {
+      final results = await widget.shop.search(widget.wine.name!);
+      if (!mounted) return;
+      candidates = results;
+      if (results.isEmpty) {
+        error = '이 이름으로 찾은 상품이 없습니다. 상품 번호를 입력하거나 AI 검색을 이용하세요.';
+      }
+    } catch (_) {
+      if (mounted) error = '데일리샷 검색 결과를 불러오지 못했습니다. 상품 번호로 다시 확인하세요.';
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
   Future<void> _load(bool search) async {
     if (loading) return;
+    FocusScope.of(context).unfocus();
     if (search) {
       final action =
           await showLabelSettings(context, action: LabelAction.product);
@@ -65,14 +101,14 @@ class _ProductSheetState extends State<ProductSheet> {
     try {
       final url = search
           ? await LabelClient.shared.product(widget.wine)
-          : dailyshotUrl(link.text);
+          : dailyshotInput(link.text);
       if (!mounted) return;
       if (url == null) {
         throw LabelError(search
-            ? '일치하는 상품을 찾지 못했습니다. 상품 주소를 직접 입력하세요.'
-            : 'https://dailyshot.co/m/item/숫자 형식의 상품 주소를 입력하세요.');
+            ? 'AI가 출처를 확인한 상품이 없습니다. 이름이나 상품 번호로 확인하세요.'
+            : '상품 번호(예: 9576) 또는 데일리샷 상품 주소를 입력하세요.');
       }
-      link.text = url.toString();
+      link.text = url.pathSegments.last;
       final product = await widget.shop.load(url);
       if (!mounted) return;
       Uint8List? sprite;
@@ -86,6 +122,7 @@ class _ProductSheetState extends State<ProductSheet> {
       if (!mounted) return;
       setState(() {
         result = product;
+        candidates = const [];
         pixels = sprite;
         savePrice = product.price != null;
       });
@@ -93,7 +130,9 @@ class _ProductSheetState extends State<ProductSheet> {
       if (mounted) {
         setState(() => error = e is LabelError
             ? e.message
-            : '데일리샷 상품을 확인할 수 없습니다. 주소나 인터넷 연결을 확인하세요.');
+            : e is FormatException
+                ? '와인 상품 정보를 확인하지 못했습니다. 상품 번호와 판매 페이지를 확인하세요.'
+                : '데일리샷에 연결하지 못했습니다. 인터넷 연결을 확인하세요.');
       }
     } finally {
       if (mounted) setState(() => loading = false);
@@ -103,15 +142,20 @@ class _ProductSheetState extends State<ProductSheet> {
   Future<void> _save() async {
     final product = result!;
     if (saving) return;
+    final WineProduct selection = (
+      source: product.url.toString(),
+      name: product.name,
+      pixels: pixels,
+      price: savePrice ? product.price : null,
+      volumeMl: product.ml
+    );
+    if (widget.picking) {
+      Navigator.pop(context, selection);
+      return;
+    }
     setState(() => saving = true);
     try {
-      await MiruvorScope.of(context).saveProduct(
-          wineId: widget.wine.id,
-          source: product.url.toString(),
-          pixels: pixels,
-          price: savePrice ? product.price : null,
-          volumeMl: product.ml,
-          note: '상품 최저가 · ${product.name} · 매장별 조건 확인');
+      await MiruvorScope.of(context).saveProduct(widget.wine.id, selection);
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (mounted) {
@@ -136,28 +180,49 @@ class _ProductSheetState extends State<ProductSheet> {
   Widget build(BuildContext context) {
     final p = result;
     final valid = p?.price != null;
-    return SheetBody('가격 확인', [
-      WineRow(widget.wine,
-          subtitle: widget.wine.producer ?? placeOf(widget.wine)),
+    return SheetBody(widget.picking ? '데일리샷 상품 찾기' : '가격 확인', [
+      if (!widget.picking ||
+          widget.wine.name != null ||
+          widget.wine.imagePath != null)
+        WineRow(widget.wine,
+            subtitle: widget.wine.producer ?? placeOf(widget.wine)),
       if (loading) ...[
         const LinearProgressIndicator(),
         const SizedBox(height: 12),
         const Text('데일리샷 상품과 병 사진 확인 중…')
       ] else if (p == null) ...[
-        FilledButton(
-            onPressed: () => _load(true), child: const Text('AI로 데일리샷 상품 찾기')),
         const SizedBox(height: 12),
-        const Text('상품 주소를 입력하면 API 없이도 확인할 수 있습니다.', style: caption),
-        const SizedBox(height: 14),
         TextField(
             controller: link,
-            keyboardType: TextInputType.url,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _load(false),
             decoration: const InputDecoration(
-                labelText: '데일리샷 상품 주소',
-                hintText: 'https://dailyshot.co/m/item/…')),
+                labelText: '데일리샷 상품 번호 또는 주소',
+                hintText: '예: 9576 · 전체 링크 붙여넣기 가능')),
         const SizedBox(height: 12),
-        OutlinedButton(
-            onPressed: () => _load(false), child: const Text('주소로 확인')),
+        FilledButton(onPressed: () => _load(false), child: const Text('상품 확인')),
+        if (widget.wine.name != null) ...[
+          const SizedBox(height: 10),
+          OutlinedButton(onPressed: _byName, child: const Text('와인 이름으로 검색')),
+          if (candidates.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('종류와 상품 번호를 확인하고 선택하세요.', style: caption),
+            for (final candidate in candidates)
+              ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(candidate.name),
+                  subtitle: Text('상품 번호 ${candidate.url.pathSegments.last}'),
+                  trailing: const PixelIcon(Glyph.next, size: 12),
+                  onTap: () {
+                    link.text = candidate.url.pathSegments.last;
+                    _load(false);
+                  })
+          ],
+          TextButton(
+              onPressed: () => _load(true),
+              child: const Text('AI로 데일리샷 상품 찾기 · 유료')),
+        ],
       ] else ...[
         const Divider(),
         const SizedBox(height: 16),
@@ -173,7 +238,7 @@ class _ProductSheetState extends State<ProductSheet> {
                 Text(p.name, style: subheading),
                 Text(
                     [
-                      '데일리샷',
+                      '데일리샷 · ${p.url.pathSegments.last}',
                       if (p.ml != null) '${p.ml} mL',
                       if (p.sellers != null) '판매처 ${p.sellers}곳'
                     ].join(' · '),
@@ -212,7 +277,11 @@ class _ProductSheetState extends State<ProductSheet> {
         const SizedBox(height: 12),
         FilledButton(
             onPressed: saving ? null : _save,
-            child: Text(saving ? '저장 중' : '같은 상품으로 연결')),
+            child: Text(saving
+                ? '저장 중'
+                : widget.picking
+                    ? '이 상품 선택'
+                    : '같은 상품으로 연결')),
         TextButton(
             onPressed: saving
                 ? null
