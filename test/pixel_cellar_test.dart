@@ -153,7 +153,7 @@ void main() {
       await openTab(t, '시음 노트');
       await tap(t, find.text('외부 시음'));
       await tap(t, find.text('Visit'));
-      await enter(t, '메모', 'Floral');
+      await enter(t, '총평', 'Floral');
       await tap(t, find.text('위시리스트에도 담기'));
       await tap(t, find.widgetWithText(FilledButton, '저장'));
       final external = (await store.notesForWine(visit)).single;

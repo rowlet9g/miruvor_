@@ -1,3 +1,4 @@
+import 'package:miruvor/features/tasting_notes/presentation/tasting_profile.dart';
 import 'dart:io';
 import 'package:miruvor/app/pixels.dart';
 import 'package:miruvor/features/price_check/presentation/product_sheet.dart';
@@ -419,34 +420,7 @@ class _TastingNoteCard extends StatelessWidget {
               '${formatDate(note.tastedAt)} · ${note.displayRating}',
               style: Theme.of(context).textTheme.titleSmall,
             ),
-            if (note.imagePath != null) ...[
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.file(
-                  File(note.imagePath!),
-                  height: 160,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const SizedBox.shrink();
-                  },
-                ),
-              ),
-            ],
-            if (note.memo != null) Text(note.memo!),
-            if (note.aroma != null) ...[
-              const SizedBox(height: 8),
-              Text('Aroma: ${note.aroma}'),
-            ],
-            if (note.palate != null) ...[
-              const SizedBox(height: 8),
-              Text('Palate: ${note.palate}'),
-            ],
-            if (note.pairing != null) ...[
-              const SizedBox(height: 8),
-              Text('Pairing: ${note.pairing}'),
-            ],
+            TastingProfile(note),
           ],
         ),
       ),

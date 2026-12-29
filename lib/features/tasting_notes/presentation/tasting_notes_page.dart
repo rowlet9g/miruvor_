@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:miruvor/features/tasting_notes/presentation/tasting_profile.dart';
 
 import 'package:flutter/material.dart';
 import 'package:miruvor/core/models/tasting_note.dart';
@@ -184,18 +184,7 @@ class _TastingNoteListCard extends StatelessWidget {
               ]),
               Text(wine == null ? '알 수 없는 와인' : nameOf(wine!),
                   style: subheading.copyWith(fontSize: 16)),
-              const SizedBox(height: 7),
-              if (note.imagePath != null)
-                Image.file(File(note.imagePath!),
-                    height: 125,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-              if (note.memo != null)
-                Text(note.memo!,
-                    style: const TextStyle(fontSize: 15, height: 1.65)),
-              if (note.aroma != null) Text('향 · ${note.aroma}'),
-              if (note.palate != null) Text('맛 · ${note.palate}'),
-              if (note.pairing != null) Text('페어링 · ${note.pairing}')
+              TastingProfile(note)
             ])));
   }
 
@@ -263,6 +252,8 @@ class AddTastingNotePageState extends State<AddTastingNotePage> {
   final _memoController = TextEditingController();
   final _ratingController = TextEditingController();
 
+  final _scores = <Attribute, int?>{};
+  final _ratingFocus = FocusNode();
   DateTime? _tastedAt;
   String? _wineId;
   String? _selectedImagePath;
@@ -277,10 +268,13 @@ class AddTastingNotePageState extends State<AddTastingNotePage> {
     _wineId = widget.initialWineId;
     final note = widget.initialNote;
     if (note != null) {
+      for (final a in Attribute.values) {
+        _scores[a] = a.read(note);
+      }
       _wineId = note.wineId;
       _tastedAt = note.tastedAt;
       _selectedImagePath = note.imagePath;
-      _ratingController.text = note.rating?.toStringAsFixed(1) ?? '';
+      _ratingController.text = note.rating?.toString() ?? '';
       _pairingController.text = note.pairing ?? '';
       _aromaController.text = note.aroma ?? '';
       _palateController.text = note.palate ?? '';
@@ -294,6 +288,7 @@ class AddTastingNotePageState extends State<AddTastingNotePage> {
     _aromaController.dispose();
     _palateController.dispose();
     _memoController.dispose();
+    _ratingFocus.dispose();
     _ratingController.dispose();
     super.dispose();
   }
@@ -319,108 +314,106 @@ class AddTastingNotePageState extends State<AddTastingNotePage> {
 
           return Form(
             key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              children: [
-                if (selectedWineId != null) ...[
-                  WineRow(wines.firstWhere((w) => w.id == selectedWineId),
-                      height: 78),
-                  if (!_isEditing && widget.initialBottleId != null)
-                    const Text('내 셀러 · 시음 기록만 저장하고 재고는 유지합니다.', style: caption),
-                  if (!_isEditing && widget.external)
-                    const Text('외부 시음 · 입고 없이 기록합니다.', style: caption),
-                ] else
-                  const Text('와인을 불러올 수 없습니다.'),
-                const SizedBox(height: 12),
-                ValueListenableBuilder(
-                    valueListenable: _ratingController,
-                    builder: (_, v, __) => Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              for (int i = 1; i <= 5; i++)
-                                IconButton(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (selectedWineId != null) ...[
+                      WineRow(wines.firstWhere((w) => w.id == selectedWineId),
+                          height: 78),
+                      if (!_isEditing && widget.initialBottleId != null)
+                        const Text('내 셀러 · 시음 기록만 저장하고 재고는 유지합니다.',
+                            style: caption),
+                      if (!_isEditing && widget.external)
+                        const Text('외부 시음 · 입고 없이 기록합니다.', style: caption),
+                    ] else
+                      const Text('와인을 불러올 수 없습니다.'),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(
+                          child: ValueListenableBuilder(
+                        valueListenable: _ratingController,
+                        builder: (_, v, __) => Row(children: [
+                          for (int i = 1; i <= 5; i++)
+                            Expanded(
+                                child: IconButton(
                                     tooltip: '$i점',
-                                    onPressed: () =>
-                                        _ratingController.text = '$i',
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () {
+                                      _ratingFocus.unfocus();
+                                      _ratingController.text =
+                                          double.tryParse(v.text) == i
+                                              ? ''
+                                              : '$i';
+                                    },
                                     icon: PixelIcon(Glyph.star,
-                                        size: 27,
+                                        size: 24,
                                         color:
                                             (double.tryParse(v.text) ?? 0) >= i
                                                 ? burgundy
-                                                : const Color(0xffd0ccc3)))
-                            ])),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _memoController,
-                  decoration: const InputDecoration(labelText: '메모'),
-                  maxLines: 3,
-                ),
-                if (widget.external &&
-                    !wines.any((w) => w.id == _wineId && w.isWishlisted))
-                  CheckboxListTile(
-                      title: const Text('위시리스트에도 담기'),
-                      value: _want,
-                      onChanged: (v) => setState(() => _want = v!)),
-                ExpansionTile(
-                    title: const Text('평점 · 날짜 · 사진 · 상세 감상'),
-                    tilePadding: EdgeInsets.zero,
-                    initiallyExpanded: _isEditing,
-                    childrenPadding: const EdgeInsets.symmetric(vertical: 12),
-                    children: [
-                      TextFormField(
-                        controller: _ratingController,
-                        decoration: const InputDecoration(labelText: '평점'),
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        validator: _ratingValidator,
-                      ),
-                      const SizedBox(height: 12),
-                      DatePickerField(
+                                                : const Color(0xffd0ccc3)))),
+                        ]),
+                      )),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                          width:
+                              MediaQuery.textScalerOf(context).scale(18) + 60,
+                          child: TextFormField(
+                            focusNode: _ratingFocus,
+                            controller: _ratingController,
+                            textAlign: TextAlign.center,
+                            decoration: const InputDecoration(
+                                labelText: '평점',
+                                isDense: true,
+                                errorMaxLines: 2),
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            validator: _ratingValidator,
+                          )),
+                    ]),
+                    const SizedBox(height: 16),
+                    DatePickerField(
                         label: '시음일',
                         value: _tastedAt,
-                        onChanged: (date) {
-                          setState(() => _tastedAt = date);
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      PhotoPickerField(
-                        imagePath: _selectedImagePath,
-                        height: 140,
-                        onImageSelected: (path) {
-                          setState(() => _selectedImagePath = path);
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _pairingController,
-                        decoration: const InputDecoration(labelText: '페어링 음식'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _aromaController,
-                        decoration: const InputDecoration(labelText: '향'),
-                        maxLines: 2,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _palateController,
-                        decoration: const InputDecoration(labelText: '맛'),
-                        maxLines: 3,
-                      ),
-                      const SizedBox(height: 12),
-                    ]),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  icon: _isSaving
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.save_outlined),
-                  label: Text(_isEditing ? '수정 저장' : '저장'),
-                  onPressed: _isSaving || selectedWineId == null ? null : _save,
-                ),
-              ],
+                        onChanged: (date) => setState(() => _tastedAt = date)),
+                    _field('향', _aromaController),
+                    _field('맛', _palateController, lines: 2),
+                    _field('페어링', _pairingController),
+                    _field('총평', _memoController),
+                    const SizedBox(height: 20),
+                    TastingScales(
+                        values: _scores,
+                        onChanged: (a, n) => setState(() => _scores[a] = n)),
+                    const SizedBox(height: 8),
+                    PhotoPickerField(
+                      compact: true,
+                      imagePath: _selectedImagePath,
+                      height: 140,
+                      onImageSelected: (path) {
+                        if (mounted) setState(() => _selectedImagePath = path);
+                      },
+                    ),
+                    if (widget.external &&
+                        !wines.any((w) => w.id == _wineId && w.isWishlisted))
+                      CheckboxListTile(
+                          title: const Text('위시리스트에도 담기'),
+                          value: _want,
+                          onChanged: (v) => setState(() => _want = v!)),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      icon: _isSaving
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.save_outlined),
+                      label: Text(_isEditing ? '수정 저장' : '저장'),
+                      onPressed:
+                          _isSaving || selectedWineId == null ? null : _save,
+                    ),
+                  ]),
             ),
           );
         },
@@ -428,9 +421,23 @@ class AddTastingNotePageState extends State<AddTastingNotePage> {
     );
   }
 
+  Widget _field(String label, TextEditingController controller,
+          {int lines = 1}) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: TextFormField(
+          controller: controller,
+          decoration:
+              InputDecoration(labelText: label, alignLabelWithHint: true),
+          minLines: lines,
+          maxLines: null,
+          keyboardType: TextInputType.multiline,
+        ),
+      );
+
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate() ||
-        _ratingValidator(_ratingController.text) != null) {
+    if (!_formKey.currentState!.validate()) {
+      _ratingFocus.requestFocus();
       return;
     }
 
@@ -448,11 +455,11 @@ class AddTastingNotePageState extends State<AddTastingNotePage> {
           id: widget.initialNote!.id,
           wineId: widget.initialNote!.wineId,
           bottleId: widget.initialNote!.bottleId,
-          acidity: widget.initialNote!.acidity,
-          tannin: widget.initialNote!.tannin,
-          body: widget.initialNote!.body,
-          sweetness: widget.initialNote!.sweetness,
           buyAgain: widget.initialNote!.buyAgain,
+          acidity: _scores[Attribute.acidity],
+          sweetness: _scores[Attribute.sweetness],
+          body: _scores[Attribute.body],
+          tannin: _scores[Attribute.tannin],
           tastedAt: _tastedAt,
           rating: double.tryParse(_ratingController.text.trim()),
           pairing: _nullableText(_pairingController),
@@ -471,6 +478,10 @@ class AddTastingNotePageState extends State<AddTastingNotePage> {
                   ? false
                   : null,
           wishlist: _want,
+          acidity: _scores[Attribute.acidity],
+          sweetness: _scores[Attribute.sweetness],
+          body: _scores[Attribute.body],
+          tannin: _scores[Attribute.tannin],
           tastedAt: _tastedAt,
           rating: double.tryParse(_ratingController.text.trim()),
           pairing: _nullableText(_pairingController),
@@ -523,7 +534,7 @@ class AddTastingNotePageState extends State<AddTastingNotePage> {
     }
     final rating = double.tryParse(value.trim());
     if (rating == null || !rating.isFinite || rating < 0 || rating > 5) {
-      return '0부터 5 사이 숫자로 입력해 주세요.';
+      return '0~5 입력';
     }
     return null;
   }

@@ -172,11 +172,11 @@ void main() {
     await tap(tester, find.text('수정'));
     await enter(tester, '평점', '3.5');
     await pickDate(tester, '시음일', '4');
-    await enter(tester, '페어링 음식', 'Steak');
+    await enter(tester, '페어링', 'Steak');
     await tap(tester, find.widgetWithText(FilledButton, '수정 저장'));
     expect(find.text('3.5 '), findsOneWidget);
     expect(find.textContaining('2026.05.04'), findsOneWidget);
-    expect(find.text('페어링 · Steak'), findsOneWidget);
+    expect(find.text('Steak'), findsOneWidget);
     final note = (await store.notesForWine(id)).single;
     expect(note.acidity, 3);
     expect(note.body, 4);
@@ -196,7 +196,7 @@ void main() {
     await tester.pumpAndSettle();
     await openDetail(tester, 'One glass');
     await tap(tester, find.text('시음 추가'));
-    await enter(tester, '메모', 'Fresh and lovely');
+    await enter(tester, '총평', 'Fresh and lovely');
     await tap(tester, find.widgetWithText(FilledButton, '저장'));
     final note = (await store.notesForWine(id)).single;
     expect(note.rating, isNull);

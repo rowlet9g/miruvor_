@@ -8,15 +8,24 @@ class PhotoPickerField extends StatelessWidget {
     required this.imagePath,
     required this.onImageSelected,
     this.height = 160,
+    this.compact = false,
     super.key,
   });
 
   final String? imagePath;
   final ValueChanged<String?> onImageSelected;
   final double height;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    if (compact && imagePath == null) {
+      return TextButton.icon(
+        onPressed: () => _showSourceSheet(context),
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('사진 첨부'),
+      );
+    }
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: () => _showSourceSheet(context),
