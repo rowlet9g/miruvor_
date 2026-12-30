@@ -203,7 +203,7 @@ class _StockWineCard extends StatelessWidget {
             leading: SizedBox(
                 width: 42,
                 height: 56,
-                child: wine.portrait != null ||
+                child: wine.displayPortrait != null ||
                         wine.imagePath != null ||
                         imagePath == null
                     ? Center(child: PixelBottle(wine: wine, height: 54))

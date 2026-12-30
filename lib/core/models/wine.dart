@@ -17,6 +17,7 @@ class Wine {
     this.imagePath,
     this.portrait,
     this.portraitSource,
+    this.customPortrait,
     this.isWishlisted = false,
     this.isArchived = false,
   }) : vintageKind = vintageKind ??
@@ -34,6 +35,8 @@ class Wine {
   final String? imagePath;
   final Uint8List? portrait;
   final String? portraitSource;
+  final Uint8List? customPortrait;
+  Uint8List? get displayPortrait => customPortrait ?? portrait;
   final bool isWishlisted;
   final bool isArchived;
 

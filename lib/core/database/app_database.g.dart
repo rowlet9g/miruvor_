@@ -97,6 +97,12 @@ class $WineRecordsTable extends WineRecords
   late final GeneratedColumn<Uint8List> portrait = GeneratedColumn<Uint8List>(
       'portrait', aliasedName, true,
       type: DriftSqlType.blob, requiredDuringInsert: false);
+  static const VerificationMeta _customPortraitMeta =
+      const VerificationMeta('customPortrait');
+  @override
+  late final GeneratedColumn<Uint8List> customPortrait =
+      GeneratedColumn<Uint8List>('custom_portrait', aliasedName, true,
+          type: DriftSqlType.blob, requiredDuringInsert: false);
   static const VerificationMeta _portraitSourceMeta =
       const VerificationMeta('portraitSource');
   @override
@@ -129,6 +135,7 @@ class $WineRecordsTable extends WineRecords
         imagePath,
         isWishlisted,
         portrait,
+        customPortrait,
         portraitSource,
         isArchived
       ];
@@ -207,6 +214,12 @@ class $WineRecordsTable extends WineRecords
       context.handle(_portraitMeta,
           portrait.isAcceptableOrUnknown(data['portrait']!, _portraitMeta));
     }
+    if (data.containsKey('custom_portrait')) {
+      context.handle(
+          _customPortraitMeta,
+          customPortrait.isAcceptableOrUnknown(
+              data['custom_portrait']!, _customPortraitMeta));
+    }
     if (data.containsKey('portrait_source')) {
       context.handle(
           _portraitSourceMeta,
@@ -256,6 +269,8 @@ class $WineRecordsTable extends WineRecords
           .read(DriftSqlType.bool, data['${effectivePrefix}is_wishlisted'])!,
       portrait: attachedDatabase.typeMapping
           .read(DriftSqlType.blob, data['${effectivePrefix}portrait']),
+      customPortrait: attachedDatabase.typeMapping
+          .read(DriftSqlType.blob, data['${effectivePrefix}custom_portrait']),
       portraitSource: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}portrait_source']),
       isArchived: attachedDatabase.typeMapping
@@ -284,6 +299,7 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
   final String? imagePath;
   final bool isWishlisted;
   final Uint8List? portrait;
+  final Uint8List? customPortrait;
   final String? portraitSource;
   final bool isArchived;
   const WineRecord(
@@ -301,6 +317,7 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       this.imagePath,
       required this.isWishlisted,
       this.portrait,
+      this.customPortrait,
       this.portraitSource,
       required this.isArchived});
   @override
@@ -338,6 +355,9 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
     if (!nullToAbsent || portrait != null) {
       map['portrait'] = Variable<Uint8List>(portrait);
     }
+    if (!nullToAbsent || customPortrait != null) {
+      map['custom_portrait'] = Variable<Uint8List>(customPortrait);
+    }
     if (!nullToAbsent || portraitSource != null) {
       map['portrait_source'] = Variable<String>(portraitSource);
     }
@@ -374,6 +394,9 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       portrait: portrait == null && nullToAbsent
           ? const Value.absent()
           : Value(portrait),
+      customPortrait: customPortrait == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customPortrait),
       portraitSource: portraitSource == null && nullToAbsent
           ? const Value.absent()
           : Value(portraitSource),
@@ -400,6 +423,7 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       imagePath: serializer.fromJson<String?>(json['imagePath']),
       isWishlisted: serializer.fromJson<bool>(json['isWishlisted']),
       portrait: serializer.fromJson<Uint8List?>(json['portrait']),
+      customPortrait: serializer.fromJson<Uint8List?>(json['customPortrait']),
       portraitSource: serializer.fromJson<String?>(json['portraitSource']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
     );
@@ -422,6 +446,7 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       'imagePath': serializer.toJson<String?>(imagePath),
       'isWishlisted': serializer.toJson<bool>(isWishlisted),
       'portrait': serializer.toJson<Uint8List?>(portrait),
+      'customPortrait': serializer.toJson<Uint8List?>(customPortrait),
       'portraitSource': serializer.toJson<String?>(portraitSource),
       'isArchived': serializer.toJson<bool>(isArchived),
     };
@@ -442,6 +467,7 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
           Value<String?> imagePath = const Value.absent(),
           bool? isWishlisted,
           Value<Uint8List?> portrait = const Value.absent(),
+          Value<Uint8List?> customPortrait = const Value.absent(),
           Value<String?> portraitSource = const Value.absent(),
           bool? isArchived}) =>
       WineRecord(
@@ -459,6 +485,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
         imagePath: imagePath.present ? imagePath.value : this.imagePath,
         isWishlisted: isWishlisted ?? this.isWishlisted,
         portrait: portrait.present ? portrait.value : this.portrait,
+        customPortrait:
+            customPortrait.present ? customPortrait.value : this.customPortrait,
         portraitSource:
             portraitSource.present ? portraitSource.value : this.portraitSource,
         isArchived: isArchived ?? this.isArchived,
@@ -484,6 +512,9 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
           ? data.isWishlisted.value
           : this.isWishlisted,
       portrait: data.portrait.present ? data.portrait.value : this.portrait,
+      customPortrait: data.customPortrait.present
+          ? data.customPortrait.value
+          : this.customPortrait,
       portraitSource: data.portraitSource.present
           ? data.portraitSource.value
           : this.portraitSource,
@@ -509,6 +540,7 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
           ..write('imagePath: $imagePath, ')
           ..write('isWishlisted: $isWishlisted, ')
           ..write('portrait: $portrait, ')
+          ..write('customPortrait: $customPortrait, ')
           ..write('portraitSource: $portraitSource, ')
           ..write('isArchived: $isArchived')
           ..write(')'))
@@ -531,6 +563,7 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
       imagePath,
       isWishlisted,
       $driftBlobEquality.hash(portrait),
+      $driftBlobEquality.hash(customPortrait),
       portraitSource,
       isArchived);
   @override
@@ -551,6 +584,8 @@ class WineRecord extends DataClass implements Insertable<WineRecord> {
           other.imagePath == this.imagePath &&
           other.isWishlisted == this.isWishlisted &&
           $driftBlobEquality.equals(other.portrait, this.portrait) &&
+          $driftBlobEquality.equals(
+              other.customPortrait, this.customPortrait) &&
           other.portraitSource == this.portraitSource &&
           other.isArchived == this.isArchived);
 }
@@ -570,6 +605,7 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
   final Value<String?> imagePath;
   final Value<bool> isWishlisted;
   final Value<Uint8List?> portrait;
+  final Value<Uint8List?> customPortrait;
   final Value<String?> portraitSource;
   final Value<bool> isArchived;
   final Value<int> rowid;
@@ -588,6 +624,7 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
     this.imagePath = const Value.absent(),
     this.isWishlisted = const Value.absent(),
     this.portrait = const Value.absent(),
+    this.customPortrait = const Value.absent(),
     this.portraitSource = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -607,6 +644,7 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
     this.imagePath = const Value.absent(),
     this.isWishlisted = const Value.absent(),
     this.portrait = const Value.absent(),
+    this.customPortrait = const Value.absent(),
     this.portraitSource = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -627,6 +665,7 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
     Expression<String>? imagePath,
     Expression<bool>? isWishlisted,
     Expression<Uint8List>? portrait,
+    Expression<Uint8List>? customPortrait,
     Expression<String>? portraitSource,
     Expression<bool>? isArchived,
     Expression<int>? rowid,
@@ -647,6 +686,7 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
       if (imagePath != null) 'image_path': imagePath,
       if (isWishlisted != null) 'is_wishlisted': isWishlisted,
       if (portrait != null) 'portrait': portrait,
+      if (customPortrait != null) 'custom_portrait': customPortrait,
       if (portraitSource != null) 'portrait_source': portraitSource,
       if (isArchived != null) 'is_archived': isArchived,
       if (rowid != null) 'rowid': rowid,
@@ -668,6 +708,7 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
       Value<String?>? imagePath,
       Value<bool>? isWishlisted,
       Value<Uint8List?>? portrait,
+      Value<Uint8List?>? customPortrait,
       Value<String?>? portraitSource,
       Value<bool>? isArchived,
       Value<int>? rowid}) {
@@ -686,6 +727,7 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
       imagePath: imagePath ?? this.imagePath,
       isWishlisted: isWishlisted ?? this.isWishlisted,
       portrait: portrait ?? this.portrait,
+      customPortrait: customPortrait ?? this.customPortrait,
       portraitSource: portraitSource ?? this.portraitSource,
       isArchived: isArchived ?? this.isArchived,
       rowid: rowid ?? this.rowid,
@@ -737,6 +779,9 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
     if (portrait.present) {
       map['portrait'] = Variable<Uint8List>(portrait.value);
     }
+    if (customPortrait.present) {
+      map['custom_portrait'] = Variable<Uint8List>(customPortrait.value);
+    }
     if (portraitSource.present) {
       map['portrait_source'] = Variable<String>(portraitSource.value);
     }
@@ -766,6 +811,7 @@ class WineRecordsCompanion extends UpdateCompanion<WineRecord> {
           ..write('imagePath: $imagePath, ')
           ..write('isWishlisted: $isWishlisted, ')
           ..write('portrait: $portrait, ')
+          ..write('customPortrait: $customPortrait, ')
           ..write('portraitSource: $portraitSource, ')
           ..write('isArchived: $isArchived, ')
           ..write('rowid: $rowid')
@@ -3642,6 +3688,7 @@ typedef $$WineRecordsTableCreateCompanionBuilder = WineRecordsCompanion
   Value<String?> imagePath,
   Value<bool> isWishlisted,
   Value<Uint8List?> portrait,
+  Value<Uint8List?> customPortrait,
   Value<String?> portraitSource,
   Value<bool> isArchived,
   Value<int> rowid,
@@ -3662,6 +3709,7 @@ typedef $$WineRecordsTableUpdateCompanionBuilder = WineRecordsCompanion
   Value<String?> imagePath,
   Value<bool> isWishlisted,
   Value<Uint8List?> portrait,
+  Value<Uint8List?> customPortrait,
   Value<String?> portraitSource,
   Value<bool> isArchived,
   Value<int> rowid,
@@ -3791,6 +3839,10 @@ class $$WineRecordsTableFilterComposer
 
   ColumnFilters<Uint8List> get portrait => $composableBuilder(
       column: $table.portrait, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<Uint8List> get customPortrait => $composableBuilder(
+      column: $table.customPortrait,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get portraitSource => $composableBuilder(
       column: $table.portraitSource,
@@ -3939,6 +3991,10 @@ class $$WineRecordsTableOrderingComposer
   ColumnOrderings<Uint8List> get portrait => $composableBuilder(
       column: $table.portrait, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<Uint8List> get customPortrait => $composableBuilder(
+      column: $table.customPortrait,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get portraitSource => $composableBuilder(
       column: $table.portraitSource,
       builder: (column) => ColumnOrderings(column));
@@ -3997,6 +4053,9 @@ class $$WineRecordsTableAnnotationComposer
 
   GeneratedColumn<Uint8List> get portrait =>
       $composableBuilder(column: $table.portrait, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get customPortrait => $composableBuilder(
+      column: $table.customPortrait, builder: (column) => column);
 
   GeneratedColumn<String> get portraitSource => $composableBuilder(
       column: $table.portraitSource, builder: (column) => column);
@@ -4133,6 +4192,7 @@ class $$WineRecordsTableTableManager extends RootTableManager<
             Value<String?> imagePath = const Value.absent(),
             Value<bool> isWishlisted = const Value.absent(),
             Value<Uint8List?> portrait = const Value.absent(),
+            Value<Uint8List?> customPortrait = const Value.absent(),
             Value<String?> portraitSource = const Value.absent(),
             Value<bool> isArchived = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -4152,6 +4212,7 @@ class $$WineRecordsTableTableManager extends RootTableManager<
             imagePath: imagePath,
             isWishlisted: isWishlisted,
             portrait: portrait,
+            customPortrait: customPortrait,
             portraitSource: portraitSource,
             isArchived: isArchived,
             rowid: rowid,
@@ -4171,6 +4232,7 @@ class $$WineRecordsTableTableManager extends RootTableManager<
             Value<String?> imagePath = const Value.absent(),
             Value<bool> isWishlisted = const Value.absent(),
             Value<Uint8List?> portrait = const Value.absent(),
+            Value<Uint8List?> customPortrait = const Value.absent(),
             Value<String?> portraitSource = const Value.absent(),
             Value<bool> isArchived = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -4190,6 +4252,7 @@ class $$WineRecordsTableTableManager extends RootTableManager<
             imagePath: imagePath,
             isWishlisted: isWishlisted,
             portrait: portrait,
+            customPortrait: customPortrait,
             portraitSource: portraitSource,
             isArchived: isArchived,
             rowid: rowid,

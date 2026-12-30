@@ -346,7 +346,7 @@ class _HeroBottle extends StatelessWidget {
               child: SizedBox(
                 width: 72,
                 height: 104,
-                child: wine.portrait != null ||
+                child: wine.displayPortrait != null ||
                         wine.imagePath != null ||
                         bottle?.imagePath == null
                     ? Center(child: PixelBottle(wine: wine, height: 93))

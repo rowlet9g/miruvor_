@@ -19,6 +19,7 @@ class WineRecords extends Table with RecordTimes {
   TextColumn get imagePath => text().nullable()();
   BoolColumn get isWishlisted => boolean().withDefault(const Constant(false))();
   BlobColumn get portrait => blob().nullable()();
+  BlobColumn get customPortrait => blob().nullable()();
   TextColumn get portraitSource => text().nullable()();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   @override

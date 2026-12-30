@@ -93,6 +93,7 @@ class MiruvorStore extends ChangeNotifier {
     String? imagePath,
     bool isWishlisted = false,
     WineProduct? product,
+    Uint8List? customPortrait,
   }) =>
       _write(() async {
         final id = _uuid.v4();
@@ -107,6 +108,7 @@ class MiruvorStore extends ChangeNotifier {
             type: type,
             grapeVarieties: grapeVarieties,
             imagePath: imagePath,
+            customPortrait: customPortrait,
             isWishlisted: isWishlisted));
         if (product != null) await _linkProduct(id, product);
         return id;
@@ -147,8 +149,17 @@ class MiruvorStore extends ChangeNotifier {
   Future<void> moveBottle(String id, int slot) =>
       _write(() => _database.moveBottle(id, slot));
 
+  Future<void> applySelection(String wineId,
+          {WineProduct? product, Uint8List? customPortrait}) =>
+      _write(() async {
+        if (product != null) await _linkProduct(wineId, product);
+        if (customPortrait != null) {
+          await _database.setCustomPortrait(wineId, customPortrait);
+        }
+      });
+
   Future<void> saveProduct(String wineId, WineProduct product) =>
-      _write(() => _linkProduct(wineId, product));
+      applySelection(wineId, product: product);
 
   Future<void> _linkProduct(String wineId, WineProduct product) async {
     final (:source, :pixels, :price, :volumeMl, :name) = product;

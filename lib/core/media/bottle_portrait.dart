@@ -132,11 +132,13 @@ Uint8List? pixelate(Uint8List src, int w, int h) {
     return null;
   }
   final out = Uint8List(10 * 31 * 4);
+  int radius = 2;
   for (int y = 0; y < 31; y++) {
     int l = 10, r = -1;
     for (int x = 0; x < 10; x++) {
-      int count = 0, body = 0, red = 0, green = 0, blue = 0;
-      for (int a = minY + y * height ~/ 31;
+      int count = 0, body = 0, red = 0, green = 0, blue = 0, total = 0;
+      // Keep the top of the foil visible below the one-pixel outline.
+      for (int a = y == 1 ? minY : minY + y * height ~/ 31;
           a < minY + (y + 1) * height ~/ 31;
           a++) {
         for (int b = minX + x * width ~/ 10;
@@ -145,13 +147,20 @@ Uint8List? pixelate(Uint8List src, int w, int h) {
           final i = (a * w + b) * 4;
           count++;
           if (opaque(i)) body++;
-          red += src[i];
-          green += src[i + 1];
-          blue += src[i + 2];
+          if (src[i + 3] < 128) continue;
+          final high = math.max(src[i], math.max(src[i + 1], src[i + 2]));
+          final low = math.min(src[i], math.min(src[i + 1], src[i + 2]));
+          // Small patches of vivid print otherwise disappear into pale paper.
+          final weight = 1 + (high - low) ~/ 22 + (high < 95 ? 2 : 0);
+          red += src[i] * weight;
+          green += src[i + 1] * weight;
+          blue += src[i + 2] * weight;
+          total += weight;
         }
       }
       final p = (y * 10 + x) * 4;
-      int tone(int v) => (v / math.max(count, 1) / 36).round() * 36;
+      int tone(int v) =>
+          total == 0 ? 240 : ((v / total) / 32).round().clamp(1, 8) * 31;
       out[p] = tone(red);
       out[p + 1] = tone(green);
       out[p + 2] = tone(blue);
@@ -160,20 +169,25 @@ Uint8List? pixelate(Uint8List src, int w, int h) {
         r = x;
       }
     }
-    if (y >= 12 && y < 30 && r - l < 4) {
-      l = 1;
-      r = 8;
-    }
-    if (r < l) {
-      l = 4;
-      r = 5;
-    }
+    // A pale neck can blend into a white background on one side. Keep the
+    // silhouette continuous across the shoulders and the label.
+    final extent = ((r - l + 1) / 2).round().clamp(2, 5);
+    radius = y == 30
+        ? 4
+        : math.max(
+            radius, math.max(y >= 12 ? 5 : 2, math.min(radius + 1, extent)));
+    l = 5 - radius;
+    r = 4 + radius;
     for (int x = l; x <= r; x++) {
       final i = (y * 10 + x) * 4;
       if (x == l || x == r || y == 0 || y == 30) {
         out[i] = 48;
         out[i + 1] = 38;
         out[i + 2] = 43;
+      } else if (x == r - 1) {
+        for (int c = 0; c < 3; c++) {
+          out[i + c] = out[i + c] * 8 ~/ 10;
+        }
       }
       out[i + 3] = 255;
     }

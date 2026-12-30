@@ -207,7 +207,7 @@ class PixelBottle extends StatelessWidget {
       WineType.dessert => 4,
       _ => wine == null ? 0 : 6
     };
-    final portrait = pixels ?? wine?.portrait;
+    final portrait = pixels ?? wine?.displayPortrait;
     final path = wine?.imagePath;
     Widget paint(BottlePhoto? photo) => CustomPaint(
         painter: _template(id, portrait ?? photo?.full, variant, photo?.label));

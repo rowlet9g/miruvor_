@@ -2,7 +2,7 @@ part of 'app_database.dart';
 
 extension _DomainMigration on AppDatabase {
   Future<void> _upgrade(Migrator m, int from, int to) async {
-    if (from < 1 || to > 3 || from >= to) {
+    if (from < 1 || to > 4 || from >= to) {
       throw StateError('지원하지 않는 데이터 버전: $from → $to');
     }
     String? recoveryPath;
@@ -24,7 +24,11 @@ extension _DomainMigration on AppDatabase {
         await m.runMigrationSteps(
             from: from,
             to: to,
-            steps: migrationSteps(from1To2: _migrateV1, from2To3: _migrateV2));
+            steps: migrationSteps(
+                from1To2: _migrateV1,
+                from2To3: _migrateV2,
+                from3To4: (m, schema) => m.addColumn(
+                    schema.wineRecords, schema.wineRecords.customPortrait)));
         final violations = await customSelect('PRAGMA foreign_key_check').get();
         if (violations.isNotEmpty) throw StateError('이전 후 외래 키 불일치');
         await _installDomainConstraints();

@@ -33,7 +33,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.inMemory() : this(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -205,6 +205,7 @@ class AppDatabase extends _$AppDatabase {
         type: Value(wine.type?.name),
         grapeVarietiesJson: Value(jsonEncode(wine.grapeVarieties)),
         imagePath: Value(wine.imagePath),
+        customPortrait: Value(wine.customPortrait),
         isWishlisted: Value(wine.isWishlisted),
         isArchived: Value(wine.isArchived),
       );
@@ -213,6 +214,12 @@ class AppDatabase extends _$AppDatabase {
     _requireChanged(await (update(wineRecords)..where((r) => r.id.equals(id)))
         .write(WineRecordsCompanion(
             isWishlisted: Value(value), updatedAt: Value(DateTime.now()))));
+  }
+
+  Future<void> setCustomPortrait(String id, Uint8List pixels) async {
+    if (pixels.length != 10 * 31 * 4) throw ArgumentError('잘못된 도트 이미지');
+    _requireChanged(await (update(wineRecords)..where((r) => r.id.equals(id)))
+        .write(WineRecordsCompanion(customPortrait: Value(pixels))));
   }
 
   Future<void> setPortrait(String id, Uint8List? pixels, String? source) async {
@@ -515,6 +522,10 @@ class AppDatabase extends _$AppDatabase {
   }
 
   void _validateWine(Wine wine) {
+    if (wine.customPortrait != null &&
+        wine.customPortrait!.length != 10 * 31 * 4) {
+      throw ArgumentError('잘못된 도트 이미지');
+    }
     if ((wine.name?.trim().isEmpty ?? true) &&
         (wine.imagePath?.trim().isEmpty ?? true)) {
       throw ArgumentError('이름 또는 사진이 필요합니다.');
@@ -602,6 +613,7 @@ class AppDatabase extends _$AppDatabase {
       imagePath: r.imagePath,
       portrait: r.portrait,
       portraitSource: r.portraitSource,
+      customPortrait: r.customPortrait,
       isWishlisted: r.isWishlisted,
       isArchived: r.isArchived);
   Purchase _purchase(PurchaseRecord r) => Purchase(

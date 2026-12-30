@@ -1,4 +1,6 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:miruvor/features/cellar/presentation/portrait_picker.dart';
 import 'package:miruvor/app/pixels.dart';
 import 'package:miruvor/core/labels/dailyshot.dart';
 import 'package:miruvor/core/store/miruvor_store.dart';
@@ -43,6 +45,7 @@ class _AddWinePageState extends State<AddWinePage> {
   String? _photo;
   bool _saving = false;
   WineProduct? _product;
+  Uint8List? _customPortrait;
   bool _reading = false;
   bool _searching = false;
   int _photoRevision = 0;
@@ -68,6 +71,7 @@ class _AddWinePageState extends State<AddWinePage> {
       _type = wine.type;
       _vintageKind = wine.vintageKind;
       _photo = wine.imagePath;
+      _customPortrait = wine.customPortrait;
     }
   }
 
@@ -80,7 +84,14 @@ class _AddWinePageState extends State<AddWinePage> {
           _vintageKind == VintageKind.year ? int.tryParse(_vintage.text) : null,
       country: _text(_country),
       imagePath: _photo,
+      customPortrait: _customPortrait,
       portrait: _product?.pixels ?? widget.initialWine?.portrait);
+
+  Future<void> _choosePortrait() async {
+    FocusScope.of(context).unfocus();
+    final pixels = await choosePortrait(context);
+    if (mounted && pixels != null) setState(() => _customPortrait = pixels);
+  }
 
   Future<void> _chooseProduct() async {
     FocusScope.of(context).unfocus();
@@ -159,20 +170,39 @@ class _AddWinePageState extends State<AddWinePage> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                    Text(_product?.name ??
-                                        (widget.initialWine?.portrait != null
-                                            ? '데일리샷 병 그림'
-                                            : _photo != null
-                                                ? '사진 기반 병 그림'
-                                                : '기본 병 그림')),
-                                    if (widget.initialWine == null)
+                                    Text(_customPortrait != null
+                                        ? '링크에서 선택한 병 그림'
+                                        : _product?.name ??
+                                            (widget.initialWine?.portrait !=
+                                                    null
+                                                ? '데일리샷 병 그림'
+                                                : _photo != null
+                                                    ? '사진 기반 병 그림'
+                                                    : '기본 병 그림')),
+                                    Wrap(children: [
                                       TextButton(
                                           onPressed: _reading || _saving
                                               ? null
-                                              : _chooseProduct,
-                                          child: Text(_product == null
-                                              ? '데일리샷에서 병 찾기'
-                                              : '상품 변경')),
+                                              : _choosePortrait,
+                                          child: Text(_customPortrait == null
+                                              ? '링크로 병 그림 찾기'
+                                              : '병 그림 변경')),
+                                      if (_customPortrait != null)
+                                        TextButton(
+                                            onPressed: _saving
+                                                ? null
+                                                : () => setState(() =>
+                                                    _customPortrait = null),
+                                            child: const Text('기본으로 복원')),
+                                      if (widget.initialWine == null)
+                                        TextButton(
+                                            onPressed: _reading || _saving
+                                                ? null
+                                                : _chooseProduct,
+                                            child: Text(_product == null
+                                                ? '데일리샷에서 병 찾기'
+                                                : '상품 변경')),
+                                    ]),
                                   ])),
                               if (_product != null)
                                 IconButton(
@@ -182,7 +212,8 @@ class _AddWinePageState extends State<AddWinePage> {
                                         ? null
                                         : () => setState(() => _product = null))
                             ])),
-                    if (_product != null) const Text('저장할 때 선택한 상품과 연결됩니다.'),
+                    if (_product != null)
+                      Text('${_product!.name} · 저장할 때 상품을 연결합니다.'),
                     const SizedBox(height: 12),
                     TextFormField(
                         controller: _name,
@@ -454,7 +485,7 @@ class _AddWinePageState extends State<AddWinePage> {
                       SimpleDialogOption(
                           onPressed: () => Navigator.pop(ctx, w),
                           child: Text(
-                              '${w.displayName} ${w.displayVintage}\n${w.producer ?? '생산자 미상'} · 기존 기록 사용${_product == null ? '' : ' 및 선택 상품 연결'}')),
+                              '${w.displayName} ${w.displayVintage}\n${w.producer ?? '생산자 미상'} · 기존 기록 사용${_product == null ? '' : ' 및 선택 상품 연결'}${_customPortrait == null ? '' : ' · 선택한 그림 적용'}')),
                     SimpleDialogOption(
                         onPressed: () => Navigator.pop(ctx, const Wine(id: '')),
                         child: const Text('새 와인으로 저장'))
@@ -465,7 +496,10 @@ class _AddWinePageState extends State<AddWinePage> {
             return;
           }
           if (reuse.id.isNotEmpty) {
-            if (_product != null) await store.saveProduct(reuse.id, _product!);
+            if (_product != null || _customPortrait != null) {
+              await store.applySelection(reuse.id,
+                  product: _product, customPortrait: _customPortrait);
+            }
             if (!mounted) return;
             widget.onCreated!(reuse.id);
             Navigator.pop(context, true);
@@ -495,6 +529,7 @@ class _AddWinePageState extends State<AddWinePage> {
             type: _type,
             grapeVarieties: grapes,
             imagePath: photo,
+            customPortrait: _customPortrait,
             product: _product);
         widget.onCreated?.call(wineId);
       } else {
@@ -509,6 +544,7 @@ class _AddWinePageState extends State<AddWinePage> {
             type: _type,
             grapeVarieties: grapes,
             imagePath: photo,
+            customPortrait: _customPortrait,
             isArchived: original.isArchived,
             isWishlisted: original.isWishlisted));
       }

@@ -11,6 +11,7 @@ import 'package:miruvor/core/store/miruvor_store.dart';
 
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
+import 'generated/schema_v3.dart' as v3;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -22,6 +23,40 @@ void main() {
   });
   tearDown(() async {
     if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  test(
+      'v3 keeps the original photo, product and price when adding or clearing a custom portrait',
+      () async {
+    final old = v3.DatabaseAtV3(NativeDatabase(file));
+    final original = Uint8List(1240)..[0] = 9;
+    await old.customStatement(
+        "INSERT INTO wine_records (id,name,created_at,image_path,is_wishlisted,portrait,portrait_source) VALUES('a','White',1,'original.jpg',1,?,'https://dailyshot.co/m/item/9575')",
+        [original]);
+    await old.customStatement(
+        "INSERT INTO price_observation_records (id,wine_id,source_name,price,observed_at,created_at) VALUES ('p','a','shop',9000,2,3)");
+    await old.close();
+
+    final first = MiruvorStore(database: AppDatabase(NativeDatabase(file)));
+    expect((await first.findWine('a'))!.customPortrait, isNull);
+    final custom = Uint8List(1240)..[0] = 7;
+    await first.applySelection('a', customPortrait: custom);
+    await first.close();
+    final store = MiruvorStore(database: AppDatabase(NativeDatabase(file)));
+    final w = (await store.findWine('a'))!;
+    expect(w.displayPortrait, orderedEquals(custom));
+    expect(w.portrait, orderedEquals(original));
+    expect(w.portraitSource, 'https://dailyshot.co/m/item/9575');
+    expect(w.imagePath, 'original.jpg');
+    expect(w.isWishlisted, true);
+    await store.saveWine(Wine(
+        id: w.id, name: w.name, imagePath: w.imagePath, isWishlisted: true));
+    expect(
+        (await store.findWine('a'))!.displayPortrait, orderedEquals(original));
+    expect((await store.latestPriceForWine('a'))!.price, 9000);
+    await store.close();
+    expect(root.listSync().where((f) => f.path.contains('.v3-backup-')),
+        hasLength(1));
   });
 
   test(
@@ -178,7 +213,7 @@ void main() {
     expect(
         (await db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        3);
+        db.schemaVersion);
     expect(await photo.readAsBytes(), [1, 3, 5, 7]);
     await db.close();
     await keeper.close();
